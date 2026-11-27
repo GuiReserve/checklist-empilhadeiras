@@ -45,6 +45,12 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .ans button[data-v=NA].on{background:var(--na);border-color:var(--na);color:#fff}
 .obs{margin-top:10px;display:none}.item.N .obs,.item.P .obs{display:block}
 .obs input{font-size:15px;padding:10px}
+.fotobtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;font:inherit;font-weight:700;font-size:15px;padding:11px;border-radius:9px;border:1.5px dashed var(--mut);background:#f7f8fa;color:var(--ink)}
+.fotobtn svg{width:20px;height:20px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs div{position:relative;width:72px;height:72px;border-radius:8px;overflow:hidden;background:#ddd}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;padding:0}
 .bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .bar .in{max-width:640px;margin:0 auto;display:flex;gap:12px;align-items:center}
 .prog{flex:1}.prog small{font-size:13px;color:var(--mut);font-weight:600}
@@ -78,19 +84,71 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 const codigo = (params.get('e') || '').toUpperCase();
-const resp = {}, obsItens = {};
+const resp = {}, obsItens = {}, fotos = {};
+const MAX_FOTOS = 3;
+const camInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+camInput.setAttribute('capture', 'environment');
+let camItem = null;
+camInput.onchange = async () => {
+  const f = camInput.files && camInput.files[0]; camInput.value = '';
+  if (!f || !camItem) return;
+  try {
+    const url = await comprimir(f);
+    (fotos[camItem] = fotos[camItem] || []).push(url);
+    desenhaFotos(camItem);
+  } catch (e) { alert('Não foi possível ler a foto. Tente novamente.'); }
+};
+function comprimir(file){
+  return new Promise((ok, erro) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const M = 1280, s = Math.min(1, M / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      let q = 0.72, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 900000 && q > 0.3) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
+      ok(d);
+    };
+    img.onerror = erro; img.src = u;
+  });
+}
+function desenhaFotos(id){
+  const lista = fotos[id] || [];
+  document.getElementById('th-' + id).innerHTML = lista.map((u, i) => `<div><img src="${u}" alt=""><button type="button" data-rm="${id}" data-i="${i}" aria-label="Remover foto">×</button></div>`).join('');
+  const b = document.querySelector(`[data-foto="${id}"]`);
+  b.style.display = lista.length >= MAX_FOTOS ? 'none' : '';
+  b.lastChild.textContent = lista.length ? 'Tirar outra foto' : 'Tirar foto do problema';
+}
 let emp = null, turno = null;
 const FILA = 'gf_fila_checklists';
 
 function turnoSugerido(){ const h=new Date().getHours(); return h>=6&&h<14?'1º Turno':h>=14&&h<22?'2º Turno':'3º Turno'; }
 
+// Envia um checklist e depois as fotos. Devolve o que ainda falta (null = tudo enviado).
+async function enviarPacote(p){
+  if(!p.regOk){
+    try { await GF.api('emp_checklists',{method:'POST',body:p.reg,headers:{Prefer:'return=minimal'}}); }
+    catch(e){ if(e.status !== 409) throw e; } // 409 = já tinha sido enviado
+    p.regOk = true;
+  }
+  while(p.fotos.length){
+    const f = p.fotos[0];
+    await GF.api('emp_fotos',{method:'POST',body:{checklist_id:p.reg.id,item:f.item,imagem:f.imagem},headers:{Prefer:'return=minimal'}});
+    p.fotos.shift();
+  }
+  return null;
+}
+function lerFila(){ try{ return JSON.parse(localStorage.getItem(FILA)||'[]'); }catch(e){ return []; } }
+function salvarFila(f){ try{ localStorage.setItem(FILA, JSON.stringify(f)); return true; }catch(e){ return false; } }
+let enviandoFila = false;
 async function enviarFila(){
-  let fila = []; try{ fila = JSON.parse(localStorage.getItem(FILA)||'[]'); }catch(e){}
-  if(!fila.length) return 0;
-  const resto = [];
-  for(const r of fila){ try{ await GF.api('emp_checklists',{method:'POST',body:r,headers:{Prefer:'return=minimal'}}); }catch(e){ resto.push(r); } }
-  try{ localStorage.setItem(FILA, JSON.stringify(resto)); }catch(e){}
-  return fila.length - resto.length;
+  if(enviandoFila) return; enviandoFila = true;
+  const fila = lerFila(), resto = [];
+  for(const p of fila){
+    try { await enviarPacote(p); }
+    catch(e){ if(e.status && e.status < 500 && e.status !== 408 && e.status !== 429){ continue; } resto.push(p); }
+  }
+  salvarFila(resto); enviandoFila = false;
 }
 
 async function init(){
@@ -135,7 +193,9 @@ function form(){
   <div class="item" id="it-${id}">
     <div class="q"><span class="num">${id}</span><span>${GF.esc(txt)}${GF.CRITICOS.includes(id)?'<span class="crit">CRÍTICO</span>':''}</span></div>
     <div class="ans" data-id="${id}">${['S','N','P','NA'].map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
-    <div class="obs"><input data-obs="${id}" placeholder="Descreva o problema (opcional)" maxlength="300"></div>
+    <div class="obs"><input data-obs="${id}" placeholder="Descreva o problema (opcional)" maxlength="300">
+      <button type="button" class="fotobtn" data-foto="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tirar foto do problema</button>
+      <div class="thumbs" id="th-${id}"></div></div>
   </div>`).join('')}
   <div class="card">
     <label class="f" for="obsg">Observações gerais</label>
@@ -147,6 +207,10 @@ function form(){
     turno = b.dataset.t; document.querySelectorAll('#turnos button').forEach(x=>x.classList.toggle('on', x===b));
   };
   app.addEventListener('click', e => {
+    const fb = e.target.closest('[data-foto]');
+    if(fb){ camItem = fb.dataset.foto; camInput.click(); return; }
+    const rm = e.target.closest('[data-rm]');
+    if(rm){ fotos[rm.dataset.rm].splice(+rm.dataset.i, 1); desenhaFotos(rm.dataset.rm); return; }
     const b = e.target.closest('.ans button'); if(!b) return;
     const id = b.parentNode.dataset.id, v = b.dataset.v;
     resp[id] = v;
@@ -180,22 +244,34 @@ document.getElementById('enviar').onclick = async () => {
   const horTxt = document.getElementById('hor').value.trim().replace(/\./g,'').replace(',','.');
   const hor = horTxt && !isNaN(+horTxt) ? +horTxt : null;
   try{ localStorage.setItem('gf_operador', op); localStorage.setItem('gf_matricula', mat); }catch(e){}
-  const reg = { empilhadeira: emp.codigo, operador: op, matricula: mat || null, turno, setor: GF.SETOR, horimetro: hor,
+  const fotosEnvio = [], fotosCont = {};
+  for(const [id, lista] of Object.entries(fotos)){
+    if(resp[id] !== 'N' && resp[id] !== 'P') continue;
+    lista.forEach(u => fotosEnvio.push({item:id, imagem:u}));
+    if(lista.length) fotosCont[id] = lista.length;
+  }
+  const novoId = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);}));
+  const reg = { id: novoId, fotos: fotosCont, empilhadeira: emp.codigo, operador: op, matricula: mat || null, turno, setor: GF.SETOR, horimetro: hor,
     respostas: resp, obs_itens: obsItens, observacoes: document.getElementById('obsg').value.trim() || null };
   const btn = document.getElementById('enviar'); btn.disabled = true; btn.textContent = 'Enviando…';
-  let offline = false;
-  try { await GF.api('emp_checklists',{method:'POST',body:reg,headers:{Prefer:'return=minimal'}}); }
+  if(fotosEnvio.length) btn.textContent = 'Enviando fotos…';
+  const pacote = { reg, regOk: false, fotos: fotosEnvio };
+  let offline = false, perdeuFotos = false;
+  try { await enviarPacote(pacote); }
   catch(e){
-    if(e.status && e.status < 500){ btn.disabled=false; btn.textContent='Enviar'; alert('Não foi possível enviar: '+e.message); return; }
+    if(!pacote.regOk && e.status && e.status < 500 && e.status !== 408 && e.status !== 429){ btn.disabled=false; btn.textContent='Enviar'; alert('Não foi possível enviar: '+e.message); return; }
     offline = true;
-    try{ const f=JSON.parse(localStorage.getItem(FILA)||'[]'); f.push(reg); localStorage.setItem(FILA, JSON.stringify(f)); }catch(_){}
+    const f = lerFila(); f.push(pacote);
+    if(!salvarFila(f)){ // memória do celular cheia: guarda sem as fotos
+      perdeuFotos = pacote.fotos.length > 0; pacote.fotos = []; f[f.length-1] = pacote; salvarFila(f);
+    }
   }
-  resultado(GF.status(resp), offline);
+  resultado(GF.status(resp), offline, perdeuFotos);
 };
 
 function alertCampo(id,msg){ const el=document.getElementById(id); el.focus(); el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.borderColor='var(--n)'; el.placeholder=msg; }
 
-function resultado(st, offline){
+function resultado(st, offline, perdeuFotos){
   document.getElementById('bar').style.display='none';
   scrollTo(0,0);
   const nomes = id => (GF.ITENS.find(i=>i[0]===id)||[])[1];
@@ -209,7 +285,7 @@ function resultado(st, offline){
     <div class="big" style="color:${cfg.c}">${cfg.t}</div>
     <p style="color:var(--mut);margin:0 0 6px">${cfg.d}</p>
     ${st.crit.length?`<div style="text-align:left;margin-top:16px;font-size:15px"><b>Itens críticos com “Não”:</b><ul style="margin:6px 0 0;padding-left:20px">${st.crit.map(id=>`<li>${id} – ${GF.esc(nomes(id))}</li>`).join('')}</ul></div>`:''}
-    ${offline?`<p class="err" style="margin-top:16px">Sem internet: o checklist ficou salvo neste celular e será enviado automaticamente quando a conexão voltar.</p>`:''}
+    ${offline?`<p class="err" style="margin-top:16px">Sem internet: o checklist ficou salvo neste celular e será enviado automaticamente quando a conexão voltar.${perdeuFotos?' As fotos não couberam na memória do celular e não serão enviadas.':''}</p>`:''}
     <p style="font-size:14px;color:var(--mut);margin-top:18px">${GF.esc(emp.codigo)} · ${new Date().toLocaleString('pt-BR')}</p>
     <button class="btn dark" style="margin-top:8px" onclick="location.reload()">Novo checklist</button>
   </div>`;
