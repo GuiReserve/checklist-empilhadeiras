@@ -223,7 +223,7 @@ function vPlanilha(){
       ${itens.map(i=>{const v=r.respostas[i]||'';return `<td class="it c-${v}">${v}</td>`;}).join('')}
       <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis">${GF.esc(r.observacoes||'')}</td></tr>`).join('')}
   </tbody></table>`:'<div class="empty">Nenhum checklist encontrado com esses filtros.</div>'}</div>
-  <p class="sub" style="margin-top:10px">${lista.length} registro(s) · Legenda: S = Sim · N = Não · P = Parcialmente · NA = Não se aplica</p>`;
+  <p class="sub" style="margin-top:10px">${lista.length} registro(s) · Legenda: S = Sim · N = Não · P = Parcialmente</p>`;
   const upd = () => { filtroEmp=fe.value; filtroDe=fd.value; filtroAte=fa.value; filtroSt=fs.value; vPlanilha(); };
   ['fe','fd','fa','fs'].forEach(id=>document.getElementById(id).onchange=upd);
   document.getElementById('bxl').onclick = () => excel(lista);
@@ -275,7 +275,7 @@ function excel(lista){
   const resumo = [['Empilhadeira','Marca','Capacidade (t)','Propriedade','Checklists no período','Liberada','Com pendência','Bloqueada','Último checklist','Último status']];
   emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); const u=rs[0];
     resumo.push([nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,rs.length,rs.filter(r=>r.status==='Liberada').length,rs.filter(r=>r.status==='Liberada c/ pendência').length,rs.filter(r=>r.status==='Bloqueada').length,u?dt(u.created_at)+' '+hr(u.created_at):'',u?u.status:'']); });
-  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente · NA = Não se aplica'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')]);
+  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')]);
   const wr = XLSX.utils.aoa_to_sheet(resumo); wr['!cols']=resumo[0].map(c=>({wch:Math.max(12,c.length+2)}));
   XLSX.utils.book_append_sheet(wb, wr, 'Resumo');
   wb.SheetNames.unshift(wb.SheetNames.pop());
