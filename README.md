@@ -1,0 +1,34 @@
+# Checklist Digital de Empilhadeiras — GF Logística / Expedição
+
+Versão digital do formulário **F-GF-068 – Check-list Empilhadeira**.
+
+- **Checklist (operador, celular):** `https://guireserve.github.io/checklist-empilhadeiras/?e=CODIGO`
+  aberto pelo QR Code colado em cada empilhadeira.
+- **Painel de controle (responsável):** `https://guireserve.github.io/checklist-empilhadeiras/painel.html`
+  com login, visão geral, planilha por empilhadeira, exportação para Excel e impressão dos QR Codes.
+
+## Frota
+
+| Código | Marca | Capacidade | Propriedade |
+|---|---|---|---|
+| E825 | Mangcha | 10 t | Alugada |
+| E854 | Mangcha | 3,5 t | Alugada |
+| E841 | Mangcha | 3,5 t | Alugada |
+| E842 | Mangcha | 3,8 t | Alugada |
+| E803 | Mangcha | 7 t | Alugada |
+| CLARK70L | Clark 70L | 7 t | Própria |
+| HYUNDAI45L | Hyundai 45L | 4,5 t | Própria |
+
+## Regras de status
+
+- **Liberada**: todos os itens S ou NA.
+- **Liberada c/ pendência**: algum N ou P em item não crítico.
+- **Bloqueada (não operar)**: N em item crítico: 01, 04, 07, 09, 10, 11, 12, 13, 16, 18, 19.
+
+O status é recalculado no banco (Supabase), não só no celular.
+
+## Dados
+
+Supabase (projeto `mapa-gf`): tabelas `emp_empilhadeiras` e `emp_checklists`.
+Operadores só conseguem **enviar** checklists; a leitura é feita apenas pelo painel, com login próprio (`emp_login`).
+Para incluir uma empilhadeira nova, insira uma linha em `emp_empilhadeiras` e gere o QR pelo painel.

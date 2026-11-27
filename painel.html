@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16181d">
+<meta name="robots" content="noindex">
+<title>Painel de Controle · Empilhadeiras GF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f3;--card:#fff;--ink:#16181d;--mut:#5d6470;--line:#dde1e7;--acc:#f2b705;--s:#1f9d55;--n:#d64035;--p:#e08a00;--na:#7b8494;
+--s2:#e3f4ea;--n2:#fbe4e2;--p2:#fdf0d9;--na2:#eceef1}
+*{box-sizing:border-box}
+body{margin:0;font-family:Barlow,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+button,input,select{font:inherit}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:relative}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:repeating-linear-gradient(-45deg,var(--acc) 0 10px,var(--ink) 10px 20px)}
+.brand{font-family:"Barlow Condensed";font-weight:700;font-size:15px;letter-spacing:.1em;color:#aab1bd;text-transform:uppercase;white-space:nowrap}
+.brand b{color:#fff;font-size:20px;letter-spacing:0;margin-right:8px}
+nav{display:flex;gap:4px;flex:1}
+nav button{background:none;border:0;color:#aab1bd;font-weight:600;padding:8px 12px;border-radius:7px;cursor:pointer}
+nav button.on{background:#2a2e36;color:#fff}
+.user{font-size:13px;color:#aab1bd;display:flex;gap:10px;align-items:center}
+.user button{background:#2a2e36;border:0;color:#fff;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+main{padding:20px;max-width:1400px;margin:0 auto}
+h2{font-family:"Barlow Condensed";font-size:26px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.eqc{background:var(--card);border-radius:12px;padding:16px;border-top:5px solid var(--line);cursor:pointer}
+.eqc:hover{box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.eqc h3{font-family:"Barlow Condensed";font-size:28px;margin:0;line-height:1}
+.eqc .m{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.eqc dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:14px}
+.eqc dt{color:var(--mut)}.eqc dd{margin:0;font-weight:600;text-align:right}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.st-Liberada{background:var(--s2);color:var(--s)}.st-Bloqueada{background:var(--n2);color:var(--n)}.st-pend{background:var(--p2);color:#9a5d00}.st-none{background:var(--na2);color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border-radius:12px;padding:14px 16px}
+.kpi .v{font-family:"Barlow Condensed";font-size:36px;font-weight:700;line-height:1}
+.kpi .l{color:var(--mut);font-size:13px;margin-top:4px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;background:var(--card);padding:14px;border-radius:12px;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:12.5px;color:var(--mut);font-weight:600;gap:4px}
+.filters input,.filters select{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;min-width:140px}
+.btn{border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
+.btn.acc{background:var(--acc);color:var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.tw{background:var(--card);border-radius:12px;overflow:auto;max-height:70vh}
+table{border-collapse:separate;border-spacing:0;font-size:13.5px;width:max-content;min-width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+th{background:#f6f7f9;position:sticky;top:0;z-index:2;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+th.it,td.it{text-align:center;padding:8px 4px;min-width:34px}
+td.sticky,th.sticky{position:sticky;left:0;background:#fff;z-index:1}
+th.sticky{z-index:3;background:#f6f7f9}
+tbody tr{cursor:pointer}tbody tr:hover td{background:#fafbfc}
+.c-S{color:var(--s);font-weight:700}.c-N{background:var(--n2)!important;color:var(--n);font-weight:700}.c-P{background:var(--p2)!important;color:#9a5d00;font-weight:700}.c-NA{color:var(--na)}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+.login{max-width:380px;margin:9vh auto;background:var(--card);border-radius:14px;padding:28px}
+.login h1{font-family:"Barlow Condensed";font-size:30px;margin:0 0 4px}
+.login label{display:block;font-weight:600;font-size:13px;color:var(--mut);margin:14px 0 5px}
+.login input{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:9px;font-size:16px}
+.login .btn{width:100%;margin-top:20px;padding:13px;font-size:16px}
+.err{color:var(--n);font-weight:600;font-size:14px;margin-top:10px;min-height:1em}
+.modal{position:fixed;inset:0;background:rgba(10,12,16,.5);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow:auto}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:14px;max-width:640px;width:100%;padding:22px}
+.mbox h3{font-family:"Barlow Condensed";font-size:26px;margin:0}
+.li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:flex-start}
+.li .n{font-family:"Barlow Condensed";font-weight:700;color:var(--mut);min-width:30px}
+.li .t{flex:1}.li .t small{display:block;color:var(--n);margin-top:2px}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.qr{background:#fff;border-radius:12px;padding:16px;text-align:center;border:2px solid var(--ink);break-inside:avoid}
+.qr .top{background:var(--ink);color:#fff;margin:-16px -16px 12px;padding:8px;border-radius:9px 9px 0 0;font-family:"Barlow Condensed";font-weight:700;letter-spacing:.06em;font-size:14px}
+.qr h3{font-family:"Barlow Condensed";font-size:34px;margin:8px 0 0;line-height:1}
+.qr .m{color:var(--mut);font-size:13px}
+.qr svg{width:100%;max-width:190px;height:auto}
+@media print{header,.noprint{display:none!important}body{background:#fff}main{padding:0}.qrs{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('on')"><div class="mbox" id="mbox"></div></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const root = document.getElementById('root');
+let token = null, nome = '', emps = [], regs = [], aba = 'geral';
+try { token = localStorage.getItem('gf_painel_token'); nome = localStorage.getItem('gf_painel_nome') || ''; } catch(e){}
+
+const pad = n => String(n).padStart(2,'0');
+const dt = s => { const d=new Date(s); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; };
+const hr = s => { const d=new Date(s); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pillCls = s => s==='Liberada'?'st-Liberada':s==='Bloqueada'?'st-Bloqueada':s?'st-pend':'st-none';
+const nomeEmp = e => e.codigo===e.modelo ? e.codigo : `${e.marca} ${e.modelo}`;
+const empByCod = c => emps.find(e=>e.codigo===c) || {codigo:c, marca:'', modelo:c};
+const urlChecklist = c => new URL('./?e=' + encodeURIComponent(c), location.href).href;
+
+function telaLogin(msg){
+  root.innerHTML = `<header><div class="brand"><b>+GF+</b>Empilhadeiras</div></header>
+  <form class="login" id="fl">
+    <h1>Painel de Controle</h1>
+    <div style="color:var(--mut)">Acesso do responsável do setor</div>
+    <label for="u">Usuário</label><input id="u" autocomplete="username" autocapitalize="none" required>
+    <label for="s">Senha</label><input id="s" type="password" autocomplete="current-password" required>
+    <button class="btn acc">Entrar</button>
+    <div class="err" id="le">${GF.esc(msg||'')}</div>
+  </form>`;
+  document.getElementById('fl').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
+    try {
+      const r = await GF.api('rpc/emp_login',{method:'POST',body:{p_usuario:document.getElementById('u').value,p_senha:document.getElementById('s').value}});
+      token = r.token; nome = r.nome;
+      try{ localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome); }catch(_){}
+      iniciar();
+    } catch(err){ document.getElementById('le').textContent = err.message; b.disabled=false; b.textContent='Entrar'; }
+  };
+}
+
+async function rpc(fn, body){
+  try { return await GF.api('rpc/'+fn,{method:'POST',body:Object.assign({p_token:token},body||{})}); }
+  catch(e){ if(/SESSAO_INVALIDA/.test(e.message)){ sair(true); throw e; } throw e; }
+}
+
+function sair(expirou){
+  if(token && !expirou) GF.api('rpc/emp_logout',{method:'POST',body:{p_token:token}}).catch(()=>{});
+  token=null; try{ localStorage.removeItem('gf_painel_token'); }catch(e){}
+  telaLogin(expirou?'Sessão expirada. Entre novamente.':'');
+}
+
+function shell(){
+  root.innerHTML = `<header>
+    <div class="brand"><b>+GF+</b>Empilhadeiras</div>
+    <nav>${[['geral','Visão geral'],['planilha','Planilha de controle'],['qr','QR Codes']].map(([k,t])=>`<button data-a="${k}" class="${aba===k?'on':''}">${t}</button>`).join('')}</nav>
+    <div class="user">${GF.esc(nome)} <button id="bs">Trocar senha</button><button id="bx">Sair</button></div>
+  </header><main id="main"></main>`;
+  root.querySelector('nav').onclick = e => { const b=e.target.closest('button'); if(!b) return; aba=b.dataset.a; shell(); render(); };
+  document.getElementById('bx').onclick = () => sair(false);
+  document.getElementById('bs').onclick = trocarSenha;
+}
+
+async function iniciar(){
+  shell();
+  document.getElementById('main').innerHTML = '<div class="empty">Carregando…</div>';
+  try {
+    emps = await GF.api('emp_empilhadeiras?select=*&order=ordem');
+    const de = new Date(); de.setDate(de.getDate()-90);
+    regs = await rpc('emp_listar_checklists',{p_de:de.toISOString()});
+  } catch(e){ if(token) document.getElementById('main').innerHTML = `<div class="empty">Erro ao carregar: ${GF.esc(e.message)}</div>`; return; }
+  render();
+}
+
+function render(){ ({geral:vGeral, planilha:vPlanilha, qr:vQR})[aba](); }
+
+function vGeral(){
+  const hoje = ymd(new Date());
+  const hojeRegs = regs.filter(r=>ymd(new Date(r.created_at))===hoje);
+  const feitasHoje = new Set(hojeRegs.map(r=>r.empilhadeira));
+  const ultimos = {}; regs.forEach(r=>{ if(!ultimos[r.empilhadeira]) ultimos[r.empilhadeira]=r; });
+  const bloq = emps.filter(e=>ultimos[e.codigo]?.status==='Bloqueada').length;
+  document.getElementById('main').innerHTML = `
+  <h2>Visão geral</h2><p class="sub">Situação de cada empilhadeira pelo último checklist enviado · atualizado ${hr(new Date())} <button class="btn ghost" style="padding:4px 10px;margin-left:8px" onclick="iniciar()">Atualizar</button></p>
+  <div class="kpis">
+    <div class="kpi"><div class="v">${feitasHoje.size}/${emps.length}</div><div class="l">Empilhadeiras com checklist hoje</div></div>
+    <div class="kpi"><div class="v">${hojeRegs.length}</div><div class="l">Checklists enviados hoje</div></div>
+    <div class="kpi"><div class="v" style="color:${bloq?'var(--n)':'inherit'}">${bloq}</div><div class="l">Bloqueadas no último checklist</div></div>
+    <div class="kpi"><div class="v">${regs.filter(r=>r.status!=='Liberada').length}</div><div class="l">Checklists com pendência (90 dias)</div></div>
+  </div>
+  <div class="grid">${emps.map(e=>{
+    const u=ultimos[e.codigo];
+    const cor = !u?'var(--line)':u.status==='Liberada'?'var(--s)':u.status==='Bloqueada'?'var(--n)':'var(--p)';
+    return `<div class="eqc" style="border-top-color:${cor}" data-e="${e.codigo}">
+      <div style="display:flex;justify-content:space-between;align-items:start"><h3>${GF.esc(nomeEmp(e))}</h3><span class="pill ${pillCls(u?.status)}">${GF.esc(u?.status||'Sem checklist')}</span></div>
+      <div class="m">${GF.esc(e.marca)} · ${String(e.capacidade_t).replace('.',',')} t · ${GF.esc(e.propriedade)}</div>
+      <dl><dt>Checklist hoje</dt><dd style="color:${feitasHoje.has(e.codigo)?'var(--s)':'var(--n)'}">${feitasHoje.has(e.codigo)?'Feito':'Pendente'}</dd>
+      <dt>Último</dt><dd>${u?dt(u.created_at)+' '+hr(u.created_at):'—'}</dd>
+      <dt>Operador</dt><dd>${GF.esc(u?.operador||'—')}</dd>
+      <dt>Turno</dt><dd>${GF.esc(u?.turno||'—')}</dd>
+      ${u&&u.criticos.length?`<dt>Críticos</dt><dd style="color:var(--n)">${u.criticos.join(', ')}</dd>`:''}</dl>
+    </div>`;}).join('')}</div>`;
+  document.querySelectorAll('.eqc').forEach(c=>c.onclick=()=>{ aba='planilha'; filtroEmp=c.dataset.e; shell(); render(); });
+}
+
+let filtroEmp = '', filtroDe = '', filtroAte = '', filtroSt = '';
+function filtrados(){
+  return regs.filter(r=>{
+    const d = ymd(new Date(r.created_at));
+    return (!filtroEmp||r.empilhadeira===filtroEmp) && (!filtroDe||d>=filtroDe) && (!filtroAte||d<=filtroAte)
+      && (!filtroSt || (filtroSt==='pend' ? r.status!=='Liberada' : r.status===filtroSt));
+  });
+}
+
+function vPlanilha(){
+  if(!filtroDe){ const d=new Date(); d.setDate(d.getDate()-30); filtroDe=ymd(d); filtroAte=ymd(new Date()); }
+  const lista = filtrados();
+  const itens = GF.ITENS.map(i=>i[0]);
+  document.getElementById('main').innerHTML = `
+  <h2>Planilha de controle</h2><p class="sub">Um registro por checklist. Clique numa linha para ver os detalhes. Histórico carregado: últimos 90 dias.</p>
+  <div class="filters noprint">
+    <label>Empilhadeira<select id="fe"><option value="">Todas</option>${emps.map(e=>`<option value="${e.codigo}" ${filtroEmp===e.codigo?'selected':''}>${GF.esc(nomeEmp(e))}</option>`).join('')}</select></label>
+    <label>De<input type="date" id="fd" value="${filtroDe}"></label>
+    <label>Até<input type="date" id="fa" value="${filtroAte}"></label>
+    <label>Status<select id="fs"><option value="">Todos</option><option value="Liberada" ${filtroSt==='Liberada'?'selected':''}>Liberada</option><option value="pend" ${filtroSt==='pend'?'selected':''}>Com pendência ou bloqueada</option><option value="Bloqueada" ${filtroSt==='Bloqueada'?'selected':''}>Bloqueada</option></select></label>
+    <div style="flex:1"></div>
+    <button class="btn acc" id="bxl">Baixar Excel</button>
+  </div>
+  <div class="tw">${lista.length?`<table><thead><tr>
+    <th class="sticky">Data</th><th>Hora</th><th>Empilhadeira</th><th>Operador</th><th>Matrícula</th><th>Turno</th><th>Horímetro</th><th>Status</th><th>Nº N</th><th>Nº P</th>
+    ${itens.map(i=>`<th class="it" title="${GF.esc(GF.ITENS.find(x=>x[0]===i)[1])}">${i}</th>`).join('')}<th>Observações</th></tr></thead><tbody>
+    ${lista.map(r=>`<tr data-id="${r.id}">
+      <td class="sticky">${dt(r.created_at)}</td><td>${hr(r.created_at)}</td><td><b>${GF.esc(nomeEmp(empByCod(r.empilhadeira)))}</b></td>
+      <td>${GF.esc(r.operador)}</td><td>${GF.esc(r.matricula||'')}</td><td>${GF.esc(r.turno)}</td><td>${r.horimetro??''}</td>
+      <td><span class="pill ${pillCls(r.status)}">${GF.esc(r.status)}</span></td><td>${r.qtd_nao}</td><td>${r.qtd_parcial}</td>
+      ${itens.map(i=>{const v=r.respostas[i]||'';return `<td class="it c-${v}">${v}</td>`;}).join('')}
+      <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis">${GF.esc(r.observacoes||'')}</td></tr>`).join('')}
+  </tbody></table>`:'<div class="empty">Nenhum checklist encontrado com esses filtros.</div>'}</div>
+  <p class="sub" style="margin-top:10px">${lista.length} registro(s) · Legenda: S = Sim · N = Não · P = Parcialmente · NA = Não se aplica</p>`;
+  const upd = () => { filtroEmp=fe.value; filtroDe=fd.value; filtroAte=fa.value; filtroSt=fs.value; vPlanilha(); };
+  ['fe','fd','fa','fs'].forEach(id=>document.getElementById(id).onchange=upd);
+  document.getElementById('bxl').onclick = () => excel(lista);
+  document.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>detalhe(tr.dataset.id));
+}
+
+function detalhe(id){
+  const r = regs.find(x=>x.id===id); if(!r) return;
+  const e = empByCod(r.empilhadeira);
+  document.getElementById('mbox').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
+      <div><h3>${GF.esc(nomeEmp(e))}</h3><div style="color:var(--mut)">${dt(r.created_at)} às ${hr(r.created_at)} · ${GF.esc(r.turno)}</div></div>
+      <span class="pill ${pillCls(r.status)}">${GF.esc(r.status)}</span></div>
+    <p style="margin:14px 0 6px"><b>Operador:</b> ${GF.esc(r.operador)}${r.matricula?' · Mat. '+GF.esc(r.matricula):''}${r.horimetro!=null?' · Horímetro '+r.horimetro:''}<br><b>Setor:</b> ${GF.esc(r.setor)}</p>
+    ${r.observacoes?`<p style="background:#f6f7f9;padding:10px;border-radius:8px"><b>Observações:</b> ${GF.esc(r.observacoes)}</p>`:''}
+    <div>${GF.ITENS.map(([i,t])=>{const v=r.respostas[i]||'—';const o=(r.obs_itens||{})[i];
+      return `<div class="li"><span class="n">${i}</span><span class="t">${GF.esc(t)}${o?`<small>${GF.esc(o)}</small>`:''}</span><span class="pill ${v==='S'?'st-Liberada':v==='N'?'st-Bloqueada':v==='P'?'st-pend':'st-none'}">${v}</span></div>`;}).join('')}</div>
+    <div style="text-align:right;margin-top:16px"><button class="btn" onclick="document.getElementById('modal').classList.remove('on')">Fechar</button></div>`;
+  document.getElementById('modal').classList.add('on');
+}
+
+function excel(lista){
+  const cab = ['Data','Hora','Empilhadeira','Marca','Capacidade (t)','Propriedade','Operador','Matrícula','Turno','Setor','Horímetro','Status','Itens críticos com N','Qtd N','Qtd P',
+    ...GF.ITENS.map(([i,t])=>`${i} - ${t}`),'Observações por item','Observações gerais'];
+  const linha = r => { const e=empByCod(r.empilhadeira); return [dt(r.created_at),hr(r.created_at),nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,r.operador,r.matricula||'',r.turno,r.setor,r.horimetro??'',r.status,r.criticos.join(', '),r.qtd_nao,r.qtd_parcial,
+    ...GF.ITENS.map(([i])=>r.respostas[i]||''), Object.entries(r.obs_itens||{}).map(([k,v])=>`${k}: ${v}`).join(' | '), r.observacoes||'']; };
+  const wb = XLSX.utils.book_new();
+  const mk = rows => { const ws = XLSX.utils.aoa_to_sheet([cab, ...rows]); ws['!cols']=cab.map((c,i)=>({wch: i<15?Math.max(10,c.length+2): i<15+GF.ITENS.length?8:40})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cab.length-1}})}; ws['!freeze']={xSplit:3,ySplit:1}; return ws; };
+  XLSX.utils.book_append_sheet(wb, mk(lista.map(linha)), 'Todos');
+  emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); if(rs.length) XLSX.utils.book_append_sheet(wb, mk(rs.map(linha)), nomeEmp(e).slice(0,31)); });
+  const resumo = [['Empilhadeira','Marca','Capacidade (t)','Propriedade','Checklists no período','Liberada','Com pendência','Bloqueada','Último checklist','Último status']];
+  emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); const u=rs[0];
+    resumo.push([nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,rs.length,rs.filter(r=>r.status==='Liberada').length,rs.filter(r=>r.status==='Liberada c/ pendência').length,rs.filter(r=>r.status==='Bloqueada').length,u?dt(u.created_at)+' '+hr(u.created_at):'',u?u.status:'']); });
+  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente · NA = Não se aplica'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')]);
+  const wr = XLSX.utils.aoa_to_sheet(resumo); wr['!cols']=resumo[0].map(c=>({wch:Math.max(12,c.length+2)}));
+  XLSX.utils.book_append_sheet(wb, wr, 'Resumo');
+  wb.SheetNames.unshift(wb.SheetNames.pop());
+  XLSX.writeFile(wb, `Checklist_Empilhadeiras_${filtroDe||'inicio'}_a_${filtroAte||ymd(new Date())}.xlsx`);
+}
+
+function vQR(){
+  document.getElementById('main').innerHTML = `
+  <div class="noprint" style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    <div><h2>QR Codes</h2><p class="sub" style="margin:0">Imprima e cole cada etiqueta na sua empilhadeira. O operador aponta a câmera do celular e o checklist abre já com a empilhadeira certa.</p></div>
+    <button class="btn acc" onclick="print()">Imprimir etiquetas</button></div>
+  <div class="qrs">${emps.map(e=>{ const q=qrcode(0,'M'); q.addData(urlChecklist(e.codigo)); q.make();
+    return `<div class="qr"><div class="top">+GF+ · CHECK-LIST EMPILHADEIRA</div>${q.createSvgTag({cellSize:5,margin:2,scalable:true})}
+    <h3>${GF.esc(nomeEmp(e))}</h3><div class="m">${GF.esc(e.marca)} · ${String(e.capacidade_t).replace('.',',')} t · ${GF.esc(e.propriedade)}</div>
+    <div class="m" style="margin-top:6px">Aponte a câmera antes de operar</div></div>`; }).join('')}</div>`;
+}
+
+function trocarSenha(){
+  document.getElementById('mbox').innerHTML = `<h3>Trocar senha</h3>
+    <form id="ft" class="login" style="margin:0;padding:0;max-width:none">
+    <label>Senha atual</label><input type="password" id="sa" required autocomplete="current-password">
+    <label>Nova senha (mín. 8 caracteres)</label><input type="password" id="sn" required minlength="8" autocomplete="new-password">
+    <button class="btn acc">Salvar</button><div class="err" id="te"></div></form>`;
+  document.getElementById('modal').classList.add('on');
+  document.getElementById('ft').onsubmit = async ev => { ev.preventDefault();
+    try { await rpc('emp_trocar_senha',{p_atual:sa.value,p_nova:sn.value}); document.getElementById('te').style.color='var(--s)'; document.getElementById('te').textContent='Senha alterada.'; }
+    catch(e){ document.getElementById('te').textContent=e.message; } };
+}
+
+token ? iniciar() : telaLogin();
+</script>
+</body>
+</html>
