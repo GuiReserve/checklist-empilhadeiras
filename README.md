@@ -11,11 +11,11 @@ Versão digital do formulário **F-GF-068 – Check-list Empilhadeira**.
 
 | Código | Marca | Capacidade | Propriedade |
 |---|---|---|---|
-| E825 | Mangcha | 10 t | Alugada |
-| E854 | Mangcha | 3,5 t | Alugada |
-| E841 | Mangcha | 3,5 t | Alugada |
-| E842 | Mangcha | 3,8 t | Alugada |
-| E803 | Mangcha | 7 t | Alugada |
+| E825 | Hangcha | 10 t | Alugada |
+| E854 | Hangcha | 3,5 t | Alugada |
+| E841 | Hangcha | 3,5 t | Alugada |
+| E842 | Hangcha | 3,8 t | Alugada |
+| E803 | Hangcha | 7 t | Alugada |
 | CLARK70L | Clark 70L | 7 t | Própria |
 | HYUNDAI45L | Hyundai 45L | 4,5 t | Própria |
 
