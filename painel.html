@@ -276,7 +276,7 @@ function excel(lista){
   const resumo = [['Empilhadeira','Marca','Capacidade (t)','Propriedade','Checklists no período','Liberada','Com pendência','Bloqueada','Último checklist','Último status']];
   emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); const u=rs[0];
     resumo.push([nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,rs.length,rs.filter(r=>r.status==='Liberada').length,rs.filter(r=>r.status==='Liberada c/ pendência').length,rs.filter(r=>r.status==='Bloqueada').length,u?dt(u.created_at)+' '+hr(u.created_at):'',u?u.status:'']); });
-  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')]);
+  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')],[],['Desenvolvido por Guilherme Torres']);
   const wr = XLSX.utils.aoa_to_sheet(resumo); wr['!cols']=resumo[0].map(c=>({wch:Math.max(12,c.length+2)}));
   XLSX.utils.book_append_sheet(wb, wr, 'Resumo');
   wb.SheetNames.unshift(wb.SheetNames.pop());
@@ -291,7 +291,7 @@ function vQR(){
   <div class="qrs">${emps.map(e=>{ const q=qrcode(0,'M'); q.addData(urlChecklist(e.codigo)); q.make();
     return `<div class="qr"><div class="top">+GF+ · CHECK-LIST EMPILHADEIRA</div>${q.createSvgTag({cellSize:5,margin:2,scalable:true})}
     <h3>${GF.esc(nomeEmp(e))}</h3><div class="m">${GF.esc(e.marca)} · ${String(e.capacidade_t).replace('.',',')} t · ${GF.esc(e.propriedade)}</div>
-    <div class="m" style="margin-top:6px">Aponte a câmera antes de operar</div></div>`; }).join('')}</div>`;
+    <div class="m" style="margin-top:6px">Aponte a câmera antes de operar</div><div class="m" style="margin-top:6px;font-size:10.5px">Desenvolvido por Guilherme Torres</div></div>`; }).join('')}</div>`;
 }
 
 function trocarSenha(){
