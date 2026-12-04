@@ -32,3 +32,6 @@ O status é recalculado no banco (Supabase), não só no celular.
 Supabase (projeto `mapa-gf`): tabelas `emp_empilhadeiras` e `emp_checklists`.
 Operadores só conseguem **enviar** checklists; a leitura é feita apenas pelo painel, com login próprio (`emp_login`).
 Para incluir uma empilhadeira nova, insira uma linha em `emp_empilhadeiras` e gere o QR pelo painel.
+
+---
+Desenvolvido por **Guilherme Torres**.
