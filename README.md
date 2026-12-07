@@ -23,7 +23,7 @@ Versão digital do formulário **F-GF-068 – Check-list Empilhadeira**.
 
 - **Liberada**: todos os itens S ou "Máquina não possui".
 - **Liberada c/ pendência**: algum N ou P em item não crítico.
-- **Bloqueada (não operar)**: N em item crítico: 01, 04, 07, 09, 10, 11, 12, 13, 16, 18, 19.
+- **Bloqueada (não operar)**: N em item crítico: 01, 04, 07, 09, 10, 11, 12, 13, 18, 19. (Itens 16, 20 e 24 foram retirados do checklist em 07/12/2026.)
 
 O status é recalculado no banco (Supabase), não só no celular.
 

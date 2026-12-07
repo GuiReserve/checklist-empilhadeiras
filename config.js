@@ -7,7 +7,7 @@ window.GF = {
   // Perguntas em que "Não" é a resposta boa (texto do operador é o 3º campo).
   // A resposta é gravada já convertida: S = item OK, N = problema.
   // Itens críticos: resposta "Não" = empilhadeira NÃO deve operar
-  CRITICOS: ['01', '04', '07', '09', '10', '11', '12', '13', '16', '18', '19'],
+  CRITICOS: ['01', '04', '07', '09', '10', '11', '12', '13', '18', '19'],
   ITENS: [
     ['01', 'O operador está habilitado a operar o equipamento?'],
     ['03', 'Os faróis dianteiros estão funcionando normalmente?'],
@@ -24,15 +24,12 @@ window.GF = {
     ['14', 'O sistema de refrigeração do motor (radiador) apresenta nível de água normal?'],
     ['14A', 'O nível do óleo do motor está normal?'],
     ['15', "O operador está portando os EPI's necessários (calçado de segurança e protetor auditivo)?"],
-    ['16', 'A empilhadeira possui extintor de incêndio com carga plena e no prazo de validade?'],
     ['17', 'Os retrovisores estão em boas condições de uso?'],
     ['18', 'O cinto de segurança está em boas condições de uso?'],
     ['19', 'A torre, corrente e garfos estão em boas condições de uso?'],
-    ['20', 'Possui equipamentos para isolamento e sinalização de área?'],
     ['21', 'Os equipamentos atendem, em quantidades e tipos, às necessidades?'],
     ['22', 'Os equipamentos estão em bom estado de conservação?'],
-    ['23', 'O equipamento está limpo?'],
-    ['24', 'Possui placa de manutenção do equipamento?']
+    ['23', 'O equipamento está limpo?']
   ]
 };
 
