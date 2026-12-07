@@ -90,7 +90,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#fafbfc}
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 const root = document.getElementById('root');
 let token = null, nome = '', emps = [], regs = [], aba = 'geral';
@@ -212,7 +212,7 @@ function vPlanilha(){
     <label>Até<input type="date" id="fa" value="${filtroAte}"></label>
     <label>Status<select id="fs"><option value="">Todos</option><option value="Liberada" ${filtroSt==='Liberada'?'selected':''}>Liberada</option><option value="pend" ${filtroSt==='pend'?'selected':''}>Com pendência ou bloqueada</option><option value="Bloqueada" ${filtroSt==='Bloqueada'?'selected':''}>Bloqueada</option></select></label>
     <div style="flex:1"></div>
-    <button class="btn acc" id="bxl">Baixar Excel</button>
+    <button class="btn acc" id="bxl">Baixar relatório Excel</button>
   </div>
   <div class="tw">${lista.length?`<table><thead><tr>
     <th class="sticky">Data</th><th>Hora</th><th>Empilhadeira</th><th>Operador</th><th>Matrícula</th><th>Turno</th><th>Horímetro</th><th>Status</th><th>Nº N</th><th>Nº P</th><th>Fotos</th>
@@ -247,6 +247,23 @@ async function carregarFotos(r){
   } catch(e){ const av=document.getElementById('ftload'); if(av) av.textContent='Não foi possível carregar as fotos.'; }
 }
 
+async function apagarChecklist(id){
+  const mot = document.getElementById('delmot').value.trim(), err = document.getElementById('delerr'), bt = document.getElementById('delsim');
+  if(mot.length < 3){ err.textContent = 'Informe o motivo da exclusão.'; return; }
+  bt.disabled = true; bt.textContent = 'Apagando…';
+  try {
+    await rpc('emp_excluir_checklist',{p_id:id,p_motivo:mot});
+    regs = regs.filter(x=>x.id!==id);
+    document.getElementById('modal').classList.remove('on');
+    render(); aviso('Checklist apagado. O operador precisa refazer o checklist.');
+  } catch(e){ err.textContent = e.message; bt.disabled = false; bt.textContent = 'Confirmar exclusão'; }
+}
+function aviso(txt){
+  const d = document.createElement('div'); d.textContent = txt;
+  d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;z-index:40;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+  document.body.appendChild(d); setTimeout(()=>d.remove(), 4000);
+}
+
 function detalhe(id){
   const r = regs.find(x=>x.id===id); if(!r) return;
   const e = empByCod(r.empilhadeira);
@@ -259,29 +276,285 @@ function detalhe(id){
     ${nFotos(r)?`<p id="ftload" style="color:var(--mut)">📷 Carregando ${nFotos(r)} foto(s)…</p>`:''}
     <div>${GF.ITENS.map(([i,t])=>{const v=r.respostas[i]||'—';const o=(r.obs_itens||{})[i];
       return `<div class="li"><span class="n">${i}</span><span class="t">${GF.esc(t)}${o?`<small>${GF.esc(o)}</small>`:''}<div class="fts" id="ft-${GF.esc(i)}"></div></span><span class="pill ${v==='S'?'st-Liberada':v==='N'?'st-Bloqueada':v==='P'?'st-pend':'st-none'}">${v==='NA'?'Não possui':v}</span></div>`;}).join('')}</div>
-    <div style="text-align:right;margin-top:16px"><button class="btn" onclick="document.getElementById('modal').classList.remove('on')">Fechar</button></div>`;
+    <div id="delbox" style="display:none;margin-top:16px;padding:14px;border:1.5px solid var(--n);border-radius:10px;background:var(--n2)">
+      <b style="color:var(--n)">Apagar este checklist?</b>
+      <div style="font-size:13.5px;margin:4px 0 10px;color:var(--ink)">O operador vai precisar fazer o checklist de novo. Uma cópia fica guardada no histórico de exclusões.</div>
+      <input id="delmot" maxlength="300" placeholder="Motivo (ex.: preenchido errado, empilhadeira trocada)" style="width:100%;padding:10px;border:1.5px solid var(--line);border-radius:8px;font:inherit">
+      <div class="err" id="delerr"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+        <button class="btn ghost" id="delnao">Cancelar</button><button class="btn" id="delsim" style="background:var(--n)">Confirmar exclusão</button></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px">
+      <button class="btn ghost" id="delbtn" style="color:var(--n);border-color:var(--n)">Apagar checklist</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('on')">Fechar</button></div>`;
+  document.getElementById('delbtn').onclick = () => { document.getElementById('delbox').style.display='block'; document.getElementById('delbtn').style.display='none'; document.getElementById('delmot').focus(); };
+  document.getElementById('delmot').oninput = () => { document.getElementById('delerr').textContent=''; };
+  document.getElementById('delnao').onclick = () => { document.getElementById('delbox').style.display='none'; document.getElementById('delbtn').style.display=''; };
+  document.getElementById('delsim').onclick = () => apagarChecklist(r.id);
   document.getElementById('modal').classList.add('on');
   carregarFotos(r);
 }
 
-function excel(lista){
-  const cab = ['Data','Hora','Empilhadeira','Marca','Capacidade (t)','Propriedade','Operador','Matrícula','Turno','Setor','Horímetro','Status','Itens críticos com N','Qtd N','Qtd P','Fotos (ver no painel)',
-    ...GF.ITENS.map(([i,t])=>`${i} - ${t}`),'Observações por item','Observações gerais'];
-  const linha = r => { const e=empByCod(r.empilhadeira); return [dt(r.created_at),hr(r.created_at),nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,r.operador,r.matricula||'',r.turno,r.setor,r.horimetro??'',r.status,r.criticos.join(', '),r.qtd_nao,r.qtd_parcial,nFotos(r)||'',
-    ...GF.ITENS.map(([i])=>{const v=r.respostas[i]||'';return v==='NA'?'Não possui':v;}), Object.entries(r.obs_itens||{}).map(([k,v])=>`${k}: ${v}`).join(' | '), r.observacoes||'']; };
-  const wb = XLSX.utils.book_new();
-  const mk = rows => { const ws = XLSX.utils.aoa_to_sheet([cab, ...rows]); ws['!cols']=cab.map((c,i)=>({wch: i<15?Math.max(10,c.length+2): i<15+GF.ITENS.length?8:40})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cab.length-1}})}; ws['!freeze']={xSplit:3,ySplit:1}; return ws; };
-  XLSX.utils.book_append_sheet(wb, mk(lista.map(linha)), 'Todos');
-  emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); if(rs.length) XLSX.utils.book_append_sheet(wb, mk(rs.map(linha)), nomeEmp(e).slice(0,31)); });
-  const resumo = [['Empilhadeira','Marca','Capacidade (t)','Propriedade','Checklists no período','Liberada','Com pendência','Bloqueada','Último checklist','Último status']];
-  emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); const u=rs[0];
-    resumo.push([nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,rs.length,rs.filter(r=>r.status==='Liberada').length,rs.filter(r=>r.status==='Liberada c/ pendência').length,rs.filter(r=>r.status==='Bloqueada').length,u?dt(u.created_at)+' '+hr(u.created_at):'',u?u.status:'']); });
-  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente · Não possui = máquina não possui o item'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')],[],['Desenvolvido por Guilherme Torres']);
-  const wr = XLSX.utils.aoa_to_sheet(resumo); wr['!cols']=resumo[0].map(c=>({wch:Math.max(12,c.length+2)}));
-  XLSX.utils.book_append_sheet(wb, wr, 'Resumo');
-  wb.SheetNames.unshift(wb.SheetNames.pop());
-  XLSX.writeFile(wb, `Checklist_Empilhadeiras_${filtroDe||'inicio'}_a_${filtroAte||ymd(new Date())}.xlsx`);
+async function excel(lista){
+  const btn = document.getElementById('bxl');
+  if(btn){ btn.disabled = true; btn.textContent = 'Gerando relatório…'; }
+  try {
+    if(typeof ExcelJS === 'undefined') throw new Error('Biblioteca do Excel não carregou. Verifique a internet e tente de novo.');
+    const C = { ink:'16181D', acc:'F2B705', branco:'FFFFFF', mut:'5D6470', linha:'DDE1E7', zebra:'F6F7F9',
+      s:'1F9D55', s2:'E3F4EA', n:'D64035', n2:'FBE4E2', p:'9A5D00', p2:'FDF0D9', na:'7B8494', na2:'ECEEF1' };
+    const fill = hex => ({ type:'pattern', pattern:'solid', fgColor:{ argb:'FF'+hex } });
+    const fnt = (o={}) => Object.assign({ name:'Calibri', size:11, color:{ argb:'FF'+(o.cor||C.ink) } }, o.cor?{}:{}, o, { color:{ argb:'FF'+(o.cor||C.ink) } });
+    const fino = { style:'thin', color:{ argb:'FF'+C.linha } };
+    const borda = { top:fino, left:fino, bottom:fino, right:fino };
+    const colL = n => { let s=''; while(n){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=(n-m-1)/26; } return s; };
+    // datas: grava a hora local como está (sem deslocar fuso)
+    const xData = iso => { const t=new Date(iso); return new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())); };
+    const xHora = iso => { const t=new Date(iso); return pad(t.getHours())+':'+pad(t.getMinutes()); };
+    const RESP = { S:'S', N:'N', P:'P', NA:'Não possui' };
+    const RESP_LONGO = { S:'Sim', N:'Não', P:'Parcial', NA:'Não possui' };
+    const corResp = v => v==='S'?[C.s2,C.s]:v==='N'?[C.n2,C.n]:v==='P'?[C.p2,C.p]:v==='NA'?[C.na2,C.na]:[C.branco,C.mut];
+    const corStatus = s => s==='Liberada'?[C.s2,C.s]:s==='Bloqueada'?[C.n2,C.n]:s?[C.p2,C.p]:[C.na2,C.na];
+    const nomeItem = id => (GF.ITENS.find(i=>i[0]===id)||[])[1]||id;
+
+    // período
+    const hojeS = ymd(new Date());
+    const deS = filtroDe || (lista.length ? ymd(new Date(lista[lista.length-1].created_at)) : hojeS);
+    const ateS = filtroAte || hojeS;
+    const dias = []; { const d=new Date(deS+'T12:00:00'), f=new Date(ateS+'T12:00:00'); while(d<=f && dias.length<400){ dias.push(ymd(d)); d.setDate(d.getDate()+1); } }
+    const brData = s => s.split('-').reverse().join('/');
+    const empsRel = filtroEmp ? emps.filter(e=>e.codigo===filtroEmp) : emps;
+    const filtrosTxt = [`Período: ${brData(deS)} a ${brData(ateS)}`, `Empilhadeira: ${filtroEmp?nomeEmp(empByCod(filtroEmp)):'Todas'}`,
+      `Status: ${filtroSt===''?'Todos':filtroSt==='pend'?'Com pendência ou bloqueada':filtroSt}`].join('   ·   ');
+    const geradoTxt = `Gerado em ${dt(new Date())} às ${hr(new Date())} por ${nome||'Responsável'}`;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Guilherme Torres'; wb.company = 'GF - Logística / Expedição'; wb.created = new Date();
+    wb.title = 'Relatório de Checklist de Empilhadeiras';
+
+    const novaAba = (nomeAba, cor) => wb.addWorksheet(nomeAba, { properties:{ tabColor:{ argb:'FF'+cor } },
+      views:[{ showGridLines:false }], pageSetup:{ paperSize:9, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0,
+      margins:{ left:0.4, right:0.4, top:0.5, bottom:0.5, header:0.2, footer:0.2 } },
+      headerFooter:{ oddFooter:'&L&8Desenvolvido por Guilherme Torres&C&8+GF+ Checklist de Empilhadeiras&R&8Página &P de &N' } });
+
+    function cabecalho(ws, titulo, ncols){
+      ws.mergeCells(1,1,1,ncols); ws.mergeCells(2,1,2,ncols); ws.mergeCells(3,1,3,ncols);
+      const t = ws.getCell(1,1); t.value = `+GF+   ${titulo}`;
+      t.font = { name:'Calibri', size:18, bold:true, color:{ argb:'FFFFFFFF' } }; t.fill = fill(C.ink);
+      t.alignment = { vertical:'middle', indent:1 }; ws.getRow(1).height = 36;
+      const s = ws.getCell(2,1); s.value = `Logística - Expedição   ·   ${filtrosTxt}`;
+      s.font = { name:'Calibri', size:10, color:{ argb:'FFD0D4DA' } }; s.fill = fill(C.ink); s.alignment = { vertical:'middle', indent:1 }; ws.getRow(2).height = 20;
+      const z = ws.getCell(3,1); z.fill = fill(C.acc); ws.getRow(3).height = 5;
+      const g = ws.getCell(4,1); g.value = geradoTxt; g.font = { name:'Calibri', size:9, italic:true, color:{ argb:'FF'+C.mut } };
+      ws.getRow(4).height = 18;
+      return 6;
+    }
+    function secao(ws, r, texto, ncols){
+      ws.mergeCells(r,1,r,ncols); const c = ws.getCell(r,1); c.value = texto.toUpperCase();
+      c.font = { name:'Calibri', size:11, bold:true, color:{ argb:'FF'+C.ink } };
+      c.border = { bottom:{ style:'medium', color:{ argb:'FF'+C.acc } } }; ws.getRow(r).height = 22; return r+1;
+    }
+    function tabela(ws, r0, cabs, linhas, estilo){
+      cabs.forEach((h,i)=>{ const c = ws.getCell(r0,i+1); c.value = h.t;
+        c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FFFFFFFF' } }; c.fill = fill(C.ink); c.border = borda;
+        c.alignment = { vertical:'middle', horizontal:h.al||'center', wrapText:true }; if(h.nota) c.note = h.nota; });
+      ws.getRow(r0).height = 32;
+      linhas.forEach((ln,j)=>{ const r = r0+1+j;
+        ln.forEach((v,i)=>{ const c = ws.getCell(r,i+1); c.value = (v===undefined||v===null)?'':v; c.border = borda;
+          c.font = { name:'Calibri', size:10, color:{ argb:'FF'+C.ink } };
+          c.alignment = { vertical:'middle', horizontal:cabs[i].al||'center', wrapText:!!cabs[i].wrap };
+          if(cabs[i].fmt) c.numFmt = cabs[i].fmt;
+          if(j%2) c.fill = fill(C.zebra);
+          if(estilo) estilo(c, i, ln, j); });
+      });
+      return r0 + linhas.length + 1;
+    }
+    const pinta = (c, par, negrito=true) => { c.fill = fill(par[0]); c.font = { name:'Calibri', size:10, bold:negrito, color:{ argb:'FF'+par[1] } }; };
+
+    // ====== agregados
+    const porEmp = {};
+    empsRel.forEach(e=>porEmp[e.codigo] = { e, regs:[], dias:new Set() });
+    lista.forEach(r=>{ const pe = porEmp[r.empilhadeira]; if(pe){ pe.regs.push(r); pe.dias.add(ymd(new Date(r.created_at))); } });
+    const tot = lista.length, lib = lista.filter(r=>r.status==='Liberada').length,
+      bloq = lista.filter(r=>r.status==='Bloqueada').length, pend = tot-lib-bloq;
+    const diasEsperados = dias.length * empsRel.length;
+    const diasFeitos = Object.values(porEmp).reduce((a,p)=>a+[...p.dias].filter(d=>dias.includes(d)).length,0);
+    const itensAgg = GF.ITENS.map(([id,txt])=>{ const a={id,txt,S:0,N:0,P:0,NA:0};
+      lista.forEach(r=>{ const v=r.respostas[id]; if(a[v]!==undefined) a[v]++; });
+      const avaliados = a.S+a.N+a.P; a.pct = avaliados ? (a.N+a.P)/avaliados : 0; a.crit = GF.CRITICOS.includes(id); return a; })
+      .sort((x,y)=> (y.N-x.N) || (y.P-x.P) || (y.pct-x.pct));
+
+    // ====== ABA 1: RESUMO
+    { const ws = novaAba('Resumo', C.acc); const N = 12;
+      ws.columns = [16,11,11,11,11,11,11,11,13,12,17,18].map(w=>({width:w}));
+      let r = cabecalho(ws, 'Relatório de Checklist de Empilhadeiras', N);
+      const kpis = [
+        ['Checklists', tot, '0', C.ink],
+        ['Liberadas', lib, '0', C.s],
+        ['Com pendência', pend, '0', C.p],
+        ['Bloqueadas', bloq, '0', C.n],
+        ['Conformidade', tot?lib/tot:0, '0%', C.s],
+        ['Cobertura', diasEsperados?diasFeitos/diasEsperados:0, '0%', C.ink],
+      ];
+      kpis.forEach(([l,v,f,cor],i)=>{ const c1=i*2+1;
+        ws.mergeCells(r,c1,r,c1+1); ws.mergeCells(r+1,c1,r+1,c1+1);
+        const cv = ws.getCell(r,c1); cv.value = v; cv.numFmt = f;
+        cv.font = { name:'Calibri', size:24, bold:true, color:{ argb:'FF'+cor } }; cv.alignment = { horizontal:'center', vertical:'middle' };
+        cv.fill = fill(C.zebra); cv.border = { top:{ style:'thick', color:{ argb:'FF'+cor } } };
+        const cl = ws.getCell(r+1,c1); cl.value = l; cl.font = { name:'Calibri', size:10, color:{ argb:'FF'+C.mut } };
+        cl.alignment = { horizontal:'center', vertical:'top' }; cl.fill = fill(C.zebra);
+        ws.getCell(r,c1+1).fill = fill(C.zebra); ws.getCell(r+1,c1+1).fill = fill(C.zebra);
+      });
+      ws.getRow(r).height = 40; ws.getRow(r+1).height = 20;
+      const nota = ws.getCell(r+2,1); ws.mergeCells(r+2,1,r+2,N);
+      nota.value = `Conformidade = checklists 100% liberados ÷ total.   Cobertura = dias com checklist ÷ (${dias.length} dia(s) × ${empsRel.length} empilhadeira(s)).`;
+      nota.font = { name:'Calibri', size:9, italic:true, color:{ argb:'FF'+C.mut } };
+      r += 4;
+
+      r = secao(ws, r, 'Situação por empilhadeira', N);
+      const cabs = [{t:'Empilhadeira',al:'left'},{t:'Marca'},{t:'Capac. (t)',fmt:'0.0'},{t:'Propriedade'},{t:'Checklists'},{t:'Liberada'},{t:'C/ pendência'},{t:'Bloqueada'},
+        {t:'Conformidade',fmt:'0%'},{t:'Dias sem checklist'},{t:'Último checklist'},{t:'Último status'}];
+      const linhas = Object.values(porEmp).map(({e,regs,dias:ds})=>{ const u=regs[0]; const l=regs.filter(x=>x.status==='Liberada').length;
+        return [nomeEmp(e), e.marca, +e.capacidade_t, e.propriedade, regs.length, l, regs.filter(x=>x.status==='Liberada c/ pendência').length,
+          regs.filter(x=>x.status==='Bloqueada').length, regs.length? l/regs.length : null,
+          dias.filter(d=>!ds.has(d)).length, u? `${dt(u.created_at)} ${hr(u.created_at)}` : '—', u? u.status : 'Sem checklist']; });
+      const r0 = r;
+      r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
+        if(i===0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.ink } };
+        if(i===11) pinta(c, corStatus(ln[11]==='Sem checklist'?'':ln[11]));
+        if(i===9 && ln[9]>0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.n } };
+        if(i===7 && ln[7]>0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.n } };
+      });
+      if(linhas.length) ws.addConditionalFormatting({ ref:`I${r0+1}:I${r-1}`,
+        rules:[{ type:'dataBar', priority:1, minLength:0, maxLength:100, gradient:false, cfvo:[{type:'num',value:0},{type:'num',value:1}], color:{ argb:'FF8FD3A8' } }] });
+      r++;
+
+      r = secao(ws, r, 'Itens com mais problemas (top 5)', N);
+      const top = itensAgg.filter(a=>a.N+a.P>0).slice(0,5);
+      if(top.length){
+        top.forEach((a,k)=>{ const rr=r+k;
+          ws.mergeCells(rr,2,rr,9);
+          const c0=ws.getCell(rr,1); c0.value=a.id+(a.crit?'  (crítico)':''); c0.font={name:'Calibri',size:10,bold:true,color:{argb:'FF'+(a.crit?C.n:C.ink)}}; c0.alignment={vertical:'middle'};
+          const c1=ws.getCell(rr,2); c1.value=a.txt; c1.font={name:'Calibri',size:10}; c1.alignment={wrapText:true,vertical:'middle'};
+          const c2=ws.getCell(rr,10); c2.value=a.N; c2.numFmt='0 "Não"'; pinta(c2,[C.n2,C.n]); c2.alignment={horizontal:'center'};
+          const c3=ws.getCell(rr,11); c3.value=a.P; c3.numFmt='0 "Parcial"'; pinta(c3,[C.p2,C.p]); c3.alignment={horizontal:'center'};
+          const c4=ws.getCell(rr,12); c4.value=a.pct; c4.numFmt='0% "com problema"'; c4.font={name:'Calibri',size:10,color:{argb:'FF'+C.mut}}; c4.alignment={horizontal:'center'};
+          [1,2,10,11,12].forEach(ci=>{ const cc=ws.getCell(rr,ci); cc.border={bottom:fino}; cc.alignment=Object.assign({},cc.alignment,{vertical:'middle'}); });
+          ws.getRow(rr).height = 30; });
+        r += top.length + 1;
+      } else { const c=ws.getCell(r,1); c.value='Nenhum item com “Não” ou “Parcial” no período. 👍'; c.font={name:'Calibri',size:10,italic:true,color:{argb:'FF'+C.s}}; r+=2; }
+
+      const leg = ws.getCell(r,1); ws.mergeCells(r,1,r,N);
+      leg.value = `Legenda: S = Sim · N = Não · P = Parcial · Não possui = a máquina não tem o item.   Itens críticos (N bloqueia o equipamento): ${GF.CRITICOS.join(', ')}.`;
+      leg.font = { name:'Calibri', size:9, color:{ argb:'FF'+C.mut } }; leg.alignment = { wrapText:true }; ws.getRow(r).height = 28;
+      const ass = ws.getCell(r+1,1); ass.value = 'Desenvolvido por Guilherme Torres'; ass.font = { name:'Calibri', size:9, italic:true, color:{ argb:'FF'+C.mut } };
+    }
+
+    // ====== ABA 2: PENDÊNCIAS (todas as respostas N ou P)
+    { const ws = novaAba('Pendências', C.n); const cabs = [
+        {t:'Data',fmt:'dd/mm/yyyy'},{t:'Hora'},{t:'Empilhadeira',al:'left'},{t:'Operador',al:'left'},{t:'Turno'},{t:'Item'},
+        {t:'Descrição do item',al:'left',wrap:true},{t:'Resposta'},{t:'Crítico'},{t:'Observação do operador',al:'left',wrap:true},{t:'Fotos'},{t:'Status do checklist'}];
+      ws.columns = [12,8,15,22,13,7,52,11,9,40,8,20].map(w=>({width:w}));
+      let r = cabecalho(ws, 'Pendências encontradas', cabs.length);
+      const linhas = [];
+      lista.forEach(rg=>GF.ITENS.forEach(([id,txt])=>{ const v=rg.respostas[id]; if(v==='N'||v==='P')
+        linhas.push([xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), rg.operador, rg.turno, id, txt,
+          RESP_LONGO[v], GF.CRITICOS.includes(id)?'Sim':'Não', (rg.obs_itens||{})[id]||'', ((rg.fotos||{})[id])||'', rg.status]); }));
+      const r0 = r;
+      if(linhas.length){
+        r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
+          if(i===7) pinta(c, ln[7]==='Não'?[C.n2,C.n]:[C.p2,C.p]);
+          if(i===8 && ln[8]==='Sim') c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.n } };
+          if(i===11) pinta(c, corStatus(ln[11]), false);
+        });
+        ws.autoFilter = { from:{ row:r0, column:1 }, to:{ row:r-1, column:cabs.length } };
+      } else { const c=ws.getCell(r,1); c.value='Nenhuma pendência no período. 👍'; c.font={name:'Calibri',size:11,italic:true,color:{argb:'FF'+C.s}}; }
+      ws.views = [{ state:'frozen', ySplit:r0, showGridLines:false }];
+      if(linhas.length){ const n=ws.getCell(r+1,1); n.value='Fotos: veja no Painel de Controle, abrindo o checklist correspondente.'; n.font={name:'Calibri',size:9,italic:true,color:{argb:'FF'+C.mut}}; }
+    }
+
+    // ====== ABA 3: COBERTURA DIÁRIA
+    { const ws = novaAba('Cobertura diária', C.s);
+      const cols = empsRel.length + 2;
+      ws.columns = [{width:14}, ...empsRel.map(()=>({width:13})), {width:12}];
+      let r = cabecalho(ws, 'Cobertura diária do checklist', Math.max(cols,6));
+      const mapa = {}; lista.forEach(rg=>{ const k=ymd(new Date(rg.created_at))+'|'+rg.empilhadeira; (mapa[k]=mapa[k]||[]).push(rg); });
+      const pior = rs => rs.some(x=>x.status==='Bloqueada')?'Bloqueada':rs.some(x=>x.status!=='Liberada')?'Liberada c/ pendência':'Liberada';
+      const cabs = [{t:'Dia'}, ...empsRel.map(e=>({t:nomeEmp(e)})), {t:'Checklists no dia'}];
+      const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
+      const linhas = [...dias].reverse().map(d=>{ const ln=[`${SEM[new Date(d+'T12:00:00').getDay()]} ${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}`]; let n=0;
+        empsRel.forEach(e=>{ const rs=mapa[d+'|'+e.codigo]; if(rs){ n+=rs.length; const p=pior(rs);
+          ln.push(p==='Liberada'?`✓ OK${rs.length>1?' ('+rs.length+')':''}`:p==='Bloqueada'?'✕ Bloqueada':'! Pendência'); } else ln.push('—'); });
+        ln.push(n); return ln; });
+      const r0 = r;
+      r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
+        if(i===0){ c.font={name:'Calibri',size:10,bold:true}; c.alignment={horizontal:'left',vertical:'middle',indent:1}; }
+        else if(i<=empsRel.length){ const v=String(ln[i]);
+          if(v.startsWith('✓')) pinta(c,[C.s2,C.s]); else if(v.startsWith('✕')) pinta(c,[C.n2,C.n]); else if(v.startsWith('!')) pinta(c,[C.p2,C.p]);
+          else { c.fill = fill('F1F2F4'); c.font = { name:'Calibri', size:10, color:{ argb:'FFB0B6BF' } }; } }
+        else c.font = { name:'Calibri', size:10, bold:true };
+      });
+      ws.views = [{ state:'frozen', xSplit:1, ySplit:r0, showGridLines:false }];
+      const n=ws.getCell(r+1,1); n.value='✓ OK = liberada  ·  ! Pendência = liberada com pendência  ·  ✕ Bloqueada = item crítico reprovado  ·  — = sem checklist no dia. Quando há mais de um checklist no dia, vale o pior resultado.';
+      n.font={name:'Calibri',size:9,italic:true,color:{argb:'FF'+C.mut}};
+    }
+
+    // ====== ABA 4: ANÁLISE POR ITEM
+    { const ws = novaAba('Análise por item', C.p);
+      const cabs = [{t:'Item'},{t:'Descrição',al:'left',wrap:true},{t:'Crítico'},{t:'Sim'},{t:'Não'},{t:'Parcial'},{t:'Não possui'},{t:'% com problema',fmt:'0%'}];
+      ws.columns = [8,62,9,9,9,9,11,15].map(w=>({width:w}));
+      let r = cabecalho(ws, 'Análise por item do checklist', cabs.length);
+      const linhas = itensAgg.map(a=>[a.id, a.txt, a.crit?'Sim':'Não', a.S, a.N, a.P, a.NA, a.pct]);
+      const r0 = r;
+      r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
+        if(i===0) c.font={name:'Calibri',size:10,bold:true};
+        if(i===2 && ln[2]==='Sim') c.font={name:'Calibri',size:10,bold:true,color:{argb:'FF'+C.n}};
+        if(i===3) c.font={name:'Calibri',size:10,color:{argb:'FF'+C.s}};
+        if(i===4 && ln[4]>0) pinta(c,[C.n2,C.n]);
+        if(i===5 && ln[5]>0) pinta(c,[C.p2,C.p]);
+        if(i===6) c.font={name:'Calibri',size:10,color:{argb:'FF'+C.na}};
+      });
+      ws.addConditionalFormatting({ ref:`H${r0+1}:H${r-1}`,
+        rules:[{ type:'dataBar', priority:1, minLength:0, maxLength:100, gradient:false, cfvo:[{type:'num',value:0},{type:'num',value:1}], color:{ argb:'FFF0A39C' } }] });
+      ws.autoFilter = { from:{ row:r0, column:1 }, to:{ row:r-1, column:cabs.length } };
+      ws.views = [{ state:'frozen', ySplit:r0, showGridLines:false }];
+      const n=ws.getCell(r+1,1); n.value='% com problema = (Não + Parcial) ÷ respostas avaliadas (sem contar “Não possui”). Ordenado do item com mais problemas para o com menos.';
+      n.font={name:'Calibri',size:9,italic:true,color:{argb:'FF'+C.mut}};
+    }
+
+    // ====== ABA 5: REGISTROS COMPLETOS
+    { const ws = novaAba('Registros', C.ink);
+      const base = [{t:'Data',fmt:'dd/mm/yyyy'},{t:'Hora'},{t:'Empilhadeira',al:'left'},{t:'Operador',al:'left'},{t:'Matrícula'},{t:'Turno'},
+        {t:'Horímetro',fmt:'#,##0.0'},{t:'Status'},{t:'Críticos com N'},{t:'Qtd N'},{t:'Qtd P'},{t:'Fotos'}];
+      const cabs = [...base, ...GF.ITENS.map(([id,txt])=>({t:id, nota:txt})), {t:'Observações por item',al:'left',wrap:true},{t:'Observações gerais',al:'left',wrap:true}];
+      ws.columns = [12,8,15,22,11,13,11,20,13,7,7,7, ...GF.ITENS.map(()=>6.5), 40, 40].map(w=>({width:w}));
+      let r = cabecalho(ws, 'Registros completos', cabs.length);
+      const linhas = lista.map(rg=>[xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), rg.operador, rg.matricula||'', rg.turno,
+        rg.horimetro??'', rg.status, rg.criticos.join(', '), rg.qtd_nao, rg.qtd_parcial, nFotos(rg)||'',
+        ...GF.ITENS.map(([i])=>{ const v=rg.respostas[i]; return v==='NA'?'—':(v||''); }),
+        Object.entries(rg.obs_itens||{}).map(([k,v])=>`${k}: ${v}`).join(' | '), rg.observacoes||'']);
+      const r0 = r, ini = base.length;
+      if(linhas.length){
+        r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
+          if(i===7) pinta(c, corStatus(ln[7]), false);
+          if(i===8 && ln[8]) c.font={name:'Calibri',size:10,bold:true,color:{argb:'FF'+C.n}};
+          if(i>=ini && i<ini+GF.ITENS.length){ const v=ln[i]==='—'?'NA':ln[i]; const par=corResp(v); c.fill=fill(par[0]); c.font={name:'Calibri',size:10,bold:v!=='S',color:{argb:'FF'+par[1]}}; }
+        });
+        ws.autoFilter = { from:{ row:r0, column:1 }, to:{ row:r-1, column:cabs.length } };
+      } else { const c=ws.getCell(r+1,1); c.value='Nenhum checklist no período.'; c.font={name:'Calibri',size:11,italic:true}; }
+      ws.views = [{ state:'frozen', xSplit:3, ySplit:r0, showGridLines:false }];
+      const n=ws.getCell(r+1,1); n.value='Passe o mouse sobre o número do item no cabeçalho para ver a pergunta completa.  — = máquina não possui o item.';
+      n.font={name:'Calibri',size:9,italic:true,color:{argb:'FF'+C.mut}};
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `Relatorio_Empilhadeiras_${brData(deS).replace(/\//g,'-')}_a_${brData(ateS).replace(/\//g,'-')}.xlsx`;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  } catch(e){ alert('Não foi possível gerar o Excel: ' + e.message); }
+  finally { if(btn){ btn.disabled = false; btn.textContent = 'Baixar relatório Excel'; } }
 }
+
 
 function vQR(){
   document.getElementById('main').innerHTML = `
