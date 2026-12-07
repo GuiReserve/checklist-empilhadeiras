@@ -4,6 +4,8 @@ window.GF = {
   SUPABASE_KEY: 'sb_publishable_V7c8xCl5ipjF_POzPaQY8g_7UGWxnd0',
   SETOR: 'Logística - Expedição',
   TURNOS: ['1º Turno', '2º Turno', '3º Turno', 'Turno Integral'],
+  // Perguntas em que "Não" é a resposta boa (texto do operador é o 3º campo).
+  // A resposta é gravada já convertida: S = item OK, N = problema.
   // Itens críticos: resposta "Não" = empilhadeira NÃO deve operar
   CRITICOS: ['01', '04', '07', '09', '10', '11', '12', '13', '16', '18', '19'],
   ITENS: [
@@ -15,10 +17,10 @@ window.GF = {
     ['08', 'O giroflex está funcionando?'],
     ['09', 'A empilhadeira possui ré sonora e está funcionando normalmente?'],
     ['10', 'Os pneus estão em boas condições?'],
-    ['11', 'O sistema de alimentação (mangueiras e botijão) está SEM sinal ou odor de vazamento de gás?'],
-    ['12', 'O sistema hidráulico (mangueiras e bomba) está SEM sinal de vazamento de óleo?'],
+    ['11', 'O sistema de alimentação (mangueiras e botijão) está sem sinal ou odor de vazamento de gás?', 'O sistema de alimentação (mangueiras e botijão) apresenta algum aspecto ou odor que indique vazamento de gás?'],
+    ['12', 'O sistema hidráulico (mangueiras e bomba) está sem sinal de vazamento de óleo?', 'O sistema hidráulico (mangueiras e bomba) apresenta algum aspecto que indique vazamento de óleo?'],
     ['12A', 'O nível do óleo hidráulico está normal?'],
-    ['13', 'O sistema de frenagem, testado agora, está funcionando sem problemas?'],
+    ['13', 'O sistema de frenagem, testado agora, está funcionando sem problemas?', 'O sistema de frenagem, testado pelo operador no momento da inspeção, apresenta algum problema?'],
     ['14', 'O sistema de refrigeração do motor (radiador) apresenta nível de água normal?'],
     ['14A', 'O nível do óleo do motor está normal?'],
     ['15', "O operador está portando os EPI's necessários (calçado de segurança e protetor auditivo)?"],

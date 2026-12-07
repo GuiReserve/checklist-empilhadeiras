@@ -42,6 +42,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .ans button[data-v=S].on{background:var(--s);border-color:var(--s);color:#fff}
 .ans button[data-v=N].on{background:var(--n);border-color:var(--n);color:#fff}
 .ans button[data-v=P].on{background:var(--p);border-color:var(--p);color:#fff}
+.ans[data-inv] button[data-v=S].on{background:var(--n);border-color:var(--n);color:#fff}
+.ans[data-inv] button[data-v=N].on{background:var(--s);border-color:var(--s);color:#fff}
+.inv{display:block;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--s);letter-spacing:.02em}
 .ans button.np{grid-column:1/-1;font-size:14px;font-weight:600;padding:9px 0;color:var(--mut);border-style:dashed}
 .ans button[data-v=NA].on{background:var(--na);border-color:var(--na);color:#fff}
 .obs{margin-top:10px;display:none}.item.N .obs,.item.P .obs{display:block}
@@ -192,10 +195,10 @@ function form(){
     <div style="font-size:13px;color:var(--mut);margin-top:10px">Setor: ${GF.esc(GF.SETOR)}</div>
   </div>
   <div class="legend"><span><b style="background:var(--s)">S</b>Sim</span><span><b style="background:var(--n)">N</b>Não</span><span><b style="background:var(--p)">P</b>Parcial</span><span><b style="background:var(--na);width:auto;padding:1px 5px">—</b>Máquina não possui</span></div>
-  ${GF.ITENS.map(([id,txt])=>`
+  ${GF.ITENS.map(([id,txt,txtOp])=>`
   <div class="item" id="it-${id}">
-    <div class="q"><span class="num">${id}</span><span>${GF.esc(txt)}${GF.CRITICOS.includes(id)?'<span class="crit">CRÍTICO</span>':''}</span></div>
-    <div class="ans" data-id="${id}">${['S','N','P'].map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')}<button type="button" data-v="NA" class="np">Máquina não possui</button></div>
+    <div class="q"><span class="num">${id}</span><span>${GF.esc(txtOp||txt)}${GF.CRITICOS.includes(id)?'<span class="crit">CRÍTICO</span>':''}${txtOp?'<span class="inv">Resposta esperada: NÃO</span>':''}</span></div>
+    <div class="ans" data-id="${id}"${txtOp?' data-inv="1"':''}>${['S','N','P'].map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')}<button type="button" data-v="NA" class="np">Máquina não possui</button></div>
     <div class="obs"><input data-obs="${id}" placeholder="Descreva o problema (opcional)" maxlength="300">
       <button type="button" class="fotobtn" data-foto="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tirar foto do problema</button>
       <div class="thumbs" id="th-${id}"></div></div>
@@ -215,7 +218,9 @@ function form(){
     const rm = e.target.closest('[data-rm]');
     if(rm){ fotos[rm.dataset.rm].splice(+rm.dataset.i, 1); desenhaFotos(rm.dataset.rm); return; }
     const b = e.target.closest('.ans button'); if(!b) return;
-    const id = b.parentNode.dataset.id, v = b.dataset.v;
+    const id = b.parentNode.dataset.id;
+    // perguntas invertidas: "Não" = OK (grava S), "Sim" = problema (grava N)
+    const v = b.parentNode.dataset.inv ? ({S:'N',N:'S'}[b.dataset.v] || b.dataset.v) : b.dataset.v;
     resp[id] = v;
     b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
     const it = document.getElementById('it-'+id); it.className = 'item ' + v;
@@ -277,7 +282,7 @@ function alertCampo(id,msg){ const el=document.getElementById(id); el.focus(); e
 function resultado(st, offline, perdeuFotos){
   document.getElementById('bar').style.display='none';
   scrollTo(0,0);
-  const nomes = id => (GF.ITENS.find(i=>i[0]===id)||[])[1];
+  const nomes = id => { const it = GF.ITENS.find(i=>i[0]===id)||[]; return it[2]||it[1]; };
   const cfg = st.status==='Bloqueada'
     ? {c:'var(--n)',i:'!',t:'NÃO OPERAR',d:'Item crítico reprovado. Comunique o responsável do setor imediatamente.'}
     : {c:'var(--s)',i:'✓',t:'LIBERADA',d:(st.n||st.p)?'Checklist registrado. Os itens marcados com Não ou Parcial foram enviados ao responsável.':'Checklist registrado. Bom trabalho e opere com segurança.'};
@@ -285,7 +290,7 @@ function resultado(st, offline, perdeuFotos){
     <div class="ic" style="background:${cfg.c}">${cfg.i}</div>
     <div class="big" style="color:${cfg.c}">${cfg.t}</div>
     <p style="color:var(--mut);margin:0 0 6px">${cfg.d}</p>
-    ${st.crit.length?`<div style="text-align:left;margin-top:16px;font-size:15px"><b>Itens críticos com “Não”:</b><ul style="margin:6px 0 0;padding-left:20px">${st.crit.map(id=>`<li>${id} – ${GF.esc(nomes(id))}</li>`).join('')}</ul></div>`:''}
+    ${st.crit.length?`<div style="text-align:left;margin-top:16px;font-size:15px"><b>Itens críticos reprovados:</b><ul style="margin:6px 0 0;padding-left:20px">${st.crit.map(id=>`<li>${id} – ${GF.esc(nomes(id))}</li>`).join('')}</ul></div>`:''}
     ${offline?`<p class="err" style="margin-top:16px">Sem internet: o checklist ficou salvo neste celular e será enviado automaticamente quando a conexão voltar.${perdeuFotos?' As fotos não couberam na memória do celular e não serão enviadas.':''}</p>`:''}
     <p style="font-size:14px;color:var(--mut);margin-top:18px">${GF.esc(emp.codigo)} · ${new Date().toLocaleString('pt-BR')}</p>
     <button class="btn dark" style="margin-top:8px" onclick="location.reload()">Novo checklist</button>
