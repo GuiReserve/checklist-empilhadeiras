@@ -42,6 +42,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .ans button[data-v=S].on{background:var(--s);border-color:var(--s);color:#fff}
 .ans button[data-v=N].on{background:var(--n);border-color:var(--n);color:#fff}
 .ans button[data-v=P].on{background:var(--p);border-color:var(--p);color:#fff}
+.ans button.np{grid-column:1/-1;font-size:14px;font-weight:600;padding:9px 0;color:var(--mut);border-style:dashed}
 .ans button[data-v=NA].on{background:var(--na);border-color:var(--na);color:#fff}
 .obs{margin-top:10px;display:none}.item.N .obs,.item.P .obs{display:block}
 .obs input{font-size:15px;padding:10px}
@@ -190,11 +191,11 @@ function form(){
     <div class="seg" id="turnos">${GF.TURNOS.map(t=>`<button type="button" data-t="${t}" class="${t===turno?'on':''}">${t.replace(' Turno','').replace('Turno ','')}</button>`).join('')}</div>
     <div style="font-size:13px;color:var(--mut);margin-top:10px">Setor: ${GF.esc(GF.SETOR)}</div>
   </div>
-  <div class="legend"><span><b style="background:var(--s)">S</b>Sim</span><span><b style="background:var(--n)">N</b>Não</span><span><b style="background:var(--p)">P</b>Parcial</span></div>
+  <div class="legend"><span><b style="background:var(--s)">S</b>Sim</span><span><b style="background:var(--n)">N</b>Não</span><span><b style="background:var(--p)">P</b>Parcial</span><span><b style="background:var(--na);width:auto;padding:1px 5px">—</b>Máquina não possui</span></div>
   ${GF.ITENS.map(([id,txt])=>`
   <div class="item" id="it-${id}">
     <div class="q"><span class="num">${id}</span><span>${GF.esc(txt)}${GF.CRITICOS.includes(id)?'<span class="crit">CRÍTICO</span>':''}</span></div>
-    <div class="ans" data-id="${id}">${['S','N','P'].map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
+    <div class="ans" data-id="${id}">${['S','N','P'].map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')}<button type="button" data-v="NA" class="np">Máquina não possui</button></div>
     <div class="obs"><input data-obs="${id}" placeholder="Descreva o problema (opcional)" maxlength="300">
       <button type="button" class="fotobtn" data-foto="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tirar foto do problema</button>
       <div class="thumbs" id="th-${id}"></div></div>

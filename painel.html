@@ -221,10 +221,10 @@ function vPlanilha(){
       <td class="sticky">${dt(r.created_at)}</td><td>${hr(r.created_at)}</td><td><b>${GF.esc(nomeEmp(empByCod(r.empilhadeira)))}</b></td>
       <td>${GF.esc(r.operador)}</td><td>${GF.esc(r.matricula||'')}</td><td>${GF.esc(r.turno)}</td><td>${r.horimetro??''}</td>
       <td><span class="pill ${pillCls(r.status)}">${GF.esc(r.status)}</span></td><td>${r.qtd_nao}</td><td>${r.qtd_parcial}</td><td>${nFotos(r)?`<span class="cam">📷 ${nFotos(r)}</span>`:''}</td>
-      ${itens.map(i=>{const v=r.respostas[i]||'';return `<td class="it c-${v}">${v}</td>`;}).join('')}
+      ${itens.map(i=>{const v=r.respostas[i]||'';return `<td class="it c-${v}"${v==='NA'?' title="Máquina não possui"':''}>${v==='NA'?'—':v}</td>`;}).join('')}
       <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis">${GF.esc(r.observacoes||'')}</td></tr>`).join('')}
   </tbody></table>`:'<div class="empty">Nenhum checklist encontrado com esses filtros.</div>'}</div>
-  <p class="sub" style="margin-top:10px">${lista.length} registro(s) · Legenda: S = Sim · N = Não · P = Parcialmente</p>`;
+  <p class="sub" style="margin-top:10px">${lista.length} registro(s) · Legenda: S = Sim · N = Não · P = Parcialmente · — = Máquina não possui</p>`;
   const upd = () => { filtroEmp=fe.value; filtroDe=fd.value; filtroAte=fa.value; filtroSt=fs.value; vPlanilha(); };
   ['fe','fd','fa','fs'].forEach(id=>document.getElementById(id).onchange=upd);
   document.getElementById('bxl').onclick = () => excel(lista);
@@ -258,7 +258,7 @@ function detalhe(id){
     ${r.observacoes?`<p style="background:#f6f7f9;padding:10px;border-radius:8px"><b>Observações:</b> ${GF.esc(r.observacoes)}</p>`:''}
     ${nFotos(r)?`<p id="ftload" style="color:var(--mut)">📷 Carregando ${nFotos(r)} foto(s)…</p>`:''}
     <div>${GF.ITENS.map(([i,t])=>{const v=r.respostas[i]||'—';const o=(r.obs_itens||{})[i];
-      return `<div class="li"><span class="n">${i}</span><span class="t">${GF.esc(t)}${o?`<small>${GF.esc(o)}</small>`:''}<div class="fts" id="ft-${GF.esc(i)}"></div></span><span class="pill ${v==='S'?'st-Liberada':v==='N'?'st-Bloqueada':v==='P'?'st-pend':'st-none'}">${v}</span></div>`;}).join('')}</div>
+      return `<div class="li"><span class="n">${i}</span><span class="t">${GF.esc(t)}${o?`<small>${GF.esc(o)}</small>`:''}<div class="fts" id="ft-${GF.esc(i)}"></div></span><span class="pill ${v==='S'?'st-Liberada':v==='N'?'st-Bloqueada':v==='P'?'st-pend':'st-none'}">${v==='NA'?'Não possui':v}</span></div>`;}).join('')}</div>
     <div style="text-align:right;margin-top:16px"><button class="btn" onclick="document.getElementById('modal').classList.remove('on')">Fechar</button></div>`;
   document.getElementById('modal').classList.add('on');
   carregarFotos(r);
@@ -268,7 +268,7 @@ function excel(lista){
   const cab = ['Data','Hora','Empilhadeira','Marca','Capacidade (t)','Propriedade','Operador','Matrícula','Turno','Setor','Horímetro','Status','Itens críticos com N','Qtd N','Qtd P','Fotos (ver no painel)',
     ...GF.ITENS.map(([i,t])=>`${i} - ${t}`),'Observações por item','Observações gerais'];
   const linha = r => { const e=empByCod(r.empilhadeira); return [dt(r.created_at),hr(r.created_at),nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,r.operador,r.matricula||'',r.turno,r.setor,r.horimetro??'',r.status,r.criticos.join(', '),r.qtd_nao,r.qtd_parcial,nFotos(r)||'',
-    ...GF.ITENS.map(([i])=>r.respostas[i]||''), Object.entries(r.obs_itens||{}).map(([k,v])=>`${k}: ${v}`).join(' | '), r.observacoes||'']; };
+    ...GF.ITENS.map(([i])=>{const v=r.respostas[i]||'';return v==='NA'?'Não possui':v;}), Object.entries(r.obs_itens||{}).map(([k,v])=>`${k}: ${v}`).join(' | '), r.observacoes||'']; };
   const wb = XLSX.utils.book_new();
   const mk = rows => { const ws = XLSX.utils.aoa_to_sheet([cab, ...rows]); ws['!cols']=cab.map((c,i)=>({wch: i<15?Math.max(10,c.length+2): i<15+GF.ITENS.length?8:40})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cab.length-1}})}; ws['!freeze']={xSplit:3,ySplit:1}; return ws; };
   XLSX.utils.book_append_sheet(wb, mk(lista.map(linha)), 'Todos');
@@ -276,7 +276,7 @@ function excel(lista){
   const resumo = [['Empilhadeira','Marca','Capacidade (t)','Propriedade','Checklists no período','Liberada','Com pendência','Bloqueada','Último checklist','Último status']];
   emps.forEach(e=>{ const rs=lista.filter(r=>r.empilhadeira===e.codigo); const u=rs[0];
     resumo.push([nomeEmp(e),e.marca,e.capacidade_t,e.propriedade,rs.length,rs.filter(r=>r.status==='Liberada').length,rs.filter(r=>r.status==='Liberada c/ pendência').length,rs.filter(r=>r.status==='Bloqueada').length,u?dt(u.created_at)+' '+hr(u.created_at):'',u?u.status:'']); });
-  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')],[],['Desenvolvido por Guilherme Torres']);
+  resumo.push([],['Legenda: S = Sim · N = Não · P = Parcialmente · Não possui = máquina não possui o item'],['Itens críticos (N = bloqueia): '+GF.CRITICOS.join(', ')],[],['Desenvolvido por Guilherme Torres']);
   const wr = XLSX.utils.aoa_to_sheet(resumo); wr['!cols']=resumo[0].map(c=>({wch:Math.max(12,c.length+2)}));
   XLSX.utils.book_append_sheet(wb, wr, 'Resumo');
   wb.SheetNames.unshift(wb.SheetNames.pop());
