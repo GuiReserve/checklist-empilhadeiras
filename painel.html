@@ -155,7 +155,7 @@ async function iniciar(){
   try {
     emps = await GF.api('emp_empilhadeiras?select=*&order=ordem');
     const de = new Date(); de.setDate(de.getDate()-90);
-    regs = await rpc('emp_listar_checklists',{p_de:de.toISOString()});
+    regs = (await rpc('emp_listar_checklists',{p_de:de.toISOString()})).map(r=>Object.assign(r,{status:r.status==='Bloqueada'?'Bloqueada':'Liberada'}));
   } catch(e){ if(token) document.getElementById('main').innerHTML = `<div class="empty">Erro ao carregar: ${GF.esc(e.message)}</div>`; return; }
   render();
 }
@@ -174,7 +174,7 @@ function vGeral(){
     <div class="kpi"><div class="v">${feitasHoje.size}/${emps.length}</div><div class="l">Empilhadeiras com checklist hoje</div></div>
     <div class="kpi"><div class="v">${hojeRegs.length}</div><div class="l">Checklists enviados hoje</div></div>
     <div class="kpi"><div class="v" style="color:${bloq?'var(--n)':'inherit'}">${bloq}</div><div class="l">Bloqueadas no último checklist</div></div>
-    <div class="kpi"><div class="v">${regs.filter(r=>r.status!=='Liberada').length}</div><div class="l">Checklists com pendência (90 dias)</div></div>
+    <div class="kpi"><div class="v">${regs.filter(r=>r.qtd_nao+r.qtd_parcial>0).length}</div><div class="l">Checklists com itens Não ou Parcial (90 dias)</div></div>
   </div>
   <div class="grid">${emps.map(e=>{
     const u=ultimos[e.codigo];
@@ -196,7 +196,7 @@ function filtrados(){
   return regs.filter(r=>{
     const d = ymd(new Date(r.created_at));
     return (!filtroEmp||r.empilhadeira===filtroEmp) && (!filtroDe||d>=filtroDe) && (!filtroAte||d<=filtroAte)
-      && (!filtroSt || (filtroSt==='pend' ? r.status!=='Liberada' : r.status===filtroSt));
+      && (!filtroSt || (filtroSt==='np' ? r.qtd_nao+r.qtd_parcial>0 : r.status===filtroSt));
   });
 }
 
@@ -210,7 +210,7 @@ function vPlanilha(){
     <label>Empilhadeira<select id="fe"><option value="">Todas</option>${emps.map(e=>`<option value="${e.codigo}" ${filtroEmp===e.codigo?'selected':''}>${GF.esc(nomeEmp(e))}</option>`).join('')}</select></label>
     <label>De<input type="date" id="fd" value="${filtroDe}"></label>
     <label>Até<input type="date" id="fa" value="${filtroAte}"></label>
-    <label>Status<select id="fs"><option value="">Todos</option><option value="Liberada" ${filtroSt==='Liberada'?'selected':''}>Liberada</option><option value="pend" ${filtroSt==='pend'?'selected':''}>Com pendência ou bloqueada</option><option value="Bloqueada" ${filtroSt==='Bloqueada'?'selected':''}>Bloqueada</option></select></label>
+    <label>Status<select id="fs"><option value="">Todos</option><option value="Liberada" ${filtroSt==='Liberada'?'selected':''}>Liberada</option><option value="Bloqueada" ${filtroSt==='Bloqueada'?'selected':''}>Bloqueada</option><option value="np" ${filtroSt==='np'?'selected':''}>Com itens Não ou Parcial</option></select></label>
     <div style="flex:1"></div>
     <button class="btn acc" id="bxl">Baixar relatório Excel</button>
   </div>
@@ -324,7 +324,7 @@ async function excel(lista){
     const brData = s => s.split('-').reverse().join('/');
     const empsRel = filtroEmp ? emps.filter(e=>e.codigo===filtroEmp) : emps;
     const filtrosTxt = [`Período: ${brData(deS)} a ${brData(ateS)}`, `Empilhadeira: ${filtroEmp?nomeEmp(empByCod(filtroEmp)):'Todas'}`,
-      `Status: ${filtroSt===''?'Todos':filtroSt==='pend'?'Com pendência ou bloqueada':filtroSt}`].join('   ·   ');
+      `Status: ${filtroSt===''?'Todos':filtroSt==='np'?'Com itens Não ou Parcial':filtroSt}`].join('   ·   ');
     const geradoTxt = `Gerado em ${dt(new Date())} às ${hr(new Date())} por ${nome||'Responsável'}`;
 
     const wb = new ExcelJS.Workbook();
@@ -375,7 +375,7 @@ async function excel(lista){
     empsRel.forEach(e=>porEmp[e.codigo] = { e, regs:[], dias:new Set() });
     lista.forEach(r=>{ const pe = porEmp[r.empilhadeira]; if(pe){ pe.regs.push(r); pe.dias.add(ymd(new Date(r.created_at))); } });
     const tot = lista.length, lib = lista.filter(r=>r.status==='Liberada').length,
-      bloq = lista.filter(r=>r.status==='Bloqueada').length, pend = tot-lib-bloq;
+      bloq = lista.filter(r=>r.status==='Bloqueada').length, comNP = lista.filter(r=>r.qtd_nao+r.qtd_parcial>0).length, semNP = tot-comNP;
     const diasEsperados = dias.length * empsRel.length;
     const diasFeitos = Object.values(porEmp).reduce((a,p)=>a+[...p.dias].filter(d=>dias.includes(d)).length,0);
     const itensAgg = GF.ITENS.map(([id,txt])=>{ const a={id,txt,S:0,N:0,P:0,NA:0};
@@ -390,9 +390,9 @@ async function excel(lista){
       const kpis = [
         ['Checklists', tot, '0', C.ink],
         ['Liberadas', lib, '0', C.s],
-        ['Com pendência', pend, '0', C.p],
+        ['Com itens N/P', comNP, '0', C.p],
         ['Bloqueadas', bloq, '0', C.n],
-        ['Conformidade', tot?lib/tot:0, '0%', C.s],
+        ['Conformidade', tot?semNP/tot:0, '0%', C.s],
         ['Cobertura', diasEsperados?diasFeitos/diasEsperados:0, '0%', C.ink],
       ];
       kpis.forEach(([l,v,f,cor],i)=>{ const c1=i*2+1;
@@ -406,23 +406,24 @@ async function excel(lista){
       });
       ws.getRow(r).height = 40; ws.getRow(r+1).height = 20;
       const nota = ws.getCell(r+2,1); ws.mergeCells(r+2,1,r+2,N);
-      nota.value = `Conformidade = checklists 100% liberados ÷ total.   Cobertura = dias com checklist ÷ (${dias.length} dia(s) × ${empsRel.length} empilhadeira(s)).`;
+      nota.value = `Conformidade = checklists sem nenhum Não ou Parcial ÷ total.   Cobertura = dias com checklist ÷ (${dias.length} dia(s) × ${empsRel.length} empilhadeira(s)).`;
       nota.font = { name:'Calibri', size:9, italic:true, color:{ argb:'FF'+C.mut } };
       r += 4;
 
       r = secao(ws, r, 'Situação por empilhadeira', N);
-      const cabs = [{t:'Empilhadeira',al:'left'},{t:'Marca'},{t:'Capac. (t)',fmt:'0.0'},{t:'Propriedade'},{t:'Checklists'},{t:'Liberada'},{t:'C/ pendência'},{t:'Bloqueada'},
+      const cabs = [{t:'Empilhadeira',al:'left'},{t:'Marca'},{t:'Capac. (t)',fmt:'0.0'},{t:'Propriedade'},{t:'Checklists'},{t:'Liberada'},{t:'Bloqueada'},{t:'Com itens N/P'},
         {t:'Conformidade',fmt:'0%'},{t:'Dias sem checklist'},{t:'Último checklist'},{t:'Último status'}];
-      const linhas = Object.values(porEmp).map(({e,regs,dias:ds})=>{ const u=regs[0]; const l=regs.filter(x=>x.status==='Liberada').length;
-        return [nomeEmp(e), e.marca, +e.capacidade_t, e.propriedade, regs.length, l, regs.filter(x=>x.status==='Liberada c/ pendência').length,
-          regs.filter(x=>x.status==='Bloqueada').length, regs.length? l/regs.length : null,
+      const linhas = Object.values(porEmp).map(({e,regs,dias:ds})=>{ const u=regs[0]; const l=regs.filter(x=>x.status==='Liberada').length; const np=regs.filter(x=>x.qtd_nao+x.qtd_parcial>0).length;
+        return [nomeEmp(e), e.marca, +e.capacidade_t, e.propriedade, regs.length, l, regs.filter(x=>x.status==='Bloqueada').length,
+          np, regs.length? (regs.length-np)/regs.length : null,
           dias.filter(d=>!ds.has(d)).length, u? `${dt(u.created_at)} ${hr(u.created_at)}` : '—', u? u.status : 'Sem checklist']; });
       const r0 = r;
       r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
         if(i===0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.ink } };
         if(i===11) pinta(c, corStatus(ln[11]==='Sem checklist'?'':ln[11]));
         if(i===9 && ln[9]>0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.n } };
-        if(i===7 && ln[7]>0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.n } };
+        if(i===6 && ln[6]>0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.n } };
+        if(i===7 && ln[7]>0) c.font = { name:'Calibri', size:10, bold:true, color:{ argb:'FF'+C.p } };
       });
       if(linhas.length) ws.addConditionalFormatting({ ref:`I${r0+1}:I${r-1}`,
         rules:[{ type:'dataBar', priority:1, minLength:0, maxLength:100, gradient:false, cfvo:[{type:'num',value:0},{type:'num',value:1}], color:{ argb:'FF8FD3A8' } }] });
@@ -450,11 +451,11 @@ async function excel(lista){
     }
 
     // ====== ABA 2: PENDÊNCIAS (todas as respostas N ou P)
-    { const ws = novaAba('Pendências', C.n); const cabs = [
+    { const ws = novaAba('Itens Não e Parcial', C.n); const cabs = [
         {t:'Data',fmt:'dd/mm/yyyy'},{t:'Hora'},{t:'Empilhadeira',al:'left'},{t:'Operador',al:'left'},{t:'Turno'},{t:'Item'},
         {t:'Descrição do item',al:'left',wrap:true},{t:'Resposta'},{t:'Crítico'},{t:'Observação do operador',al:'left',wrap:true},{t:'Fotos'},{t:'Status do checklist'}];
       ws.columns = [12,8,15,22,13,7,52,11,9,40,8,20].map(w=>({width:w}));
-      let r = cabecalho(ws, 'Pendências encontradas', cabs.length);
+      let r = cabecalho(ws, 'Itens marcados com Não ou Parcial', cabs.length);
       const linhas = [];
       lista.forEach(rg=>GF.ITENS.forEach(([id,txt])=>{ const v=rg.respostas[id]; if(v==='N'||v==='P')
         linhas.push([xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), rg.operador, rg.turno, id, txt,
@@ -467,7 +468,7 @@ async function excel(lista){
           if(i===11) pinta(c, corStatus(ln[11]), false);
         });
         ws.autoFilter = { from:{ row:r0, column:1 }, to:{ row:r-1, column:cabs.length } };
-      } else { const c=ws.getCell(r,1); c.value='Nenhuma pendência no período. 👍'; c.font={name:'Calibri',size:11,italic:true,color:{argb:'FF'+C.s}}; }
+      } else { const c=ws.getCell(r,1); c.value='Nenhum item marcado com Não ou Parcial no período. 👍'; c.font={name:'Calibri',size:11,italic:true,color:{argb:'FF'+C.s}}; }
       ws.views = [{ state:'frozen', ySplit:r0, showGridLines:false }];
       if(linhas.length){ const n=ws.getCell(r+1,1); n.value='Fotos: veja no Painel de Controle, abrindo o checklist correspondente.'; n.font={name:'Calibri',size:9,italic:true,color:{argb:'FF'+C.mut}}; }
     }
@@ -478,12 +479,12 @@ async function excel(lista){
       ws.columns = [{width:14}, ...empsRel.map(()=>({width:13})), {width:12}];
       let r = cabecalho(ws, 'Cobertura diária do checklist', Math.max(cols,6));
       const mapa = {}; lista.forEach(rg=>{ const k=ymd(new Date(rg.created_at))+'|'+rg.empilhadeira; (mapa[k]=mapa[k]||[]).push(rg); });
-      const pior = rs => rs.some(x=>x.status==='Bloqueada')?'Bloqueada':rs.some(x=>x.status!=='Liberada')?'Liberada c/ pendência':'Liberada';
+      const pior = rs => rs.some(x=>x.status==='Bloqueada')?'Bloqueada':'Liberada';
       const cabs = [{t:'Dia'}, ...empsRel.map(e=>({t:nomeEmp(e)})), {t:'Checklists no dia'}];
       const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
       const linhas = [...dias].reverse().map(d=>{ const ln=[`${SEM[new Date(d+'T12:00:00').getDay()]} ${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}`]; let n=0;
         empsRel.forEach(e=>{ const rs=mapa[d+'|'+e.codigo]; if(rs){ n+=rs.length; const p=pior(rs);
-          ln.push(p==='Liberada'?`✓ OK${rs.length>1?' ('+rs.length+')':''}`:p==='Bloqueada'?'✕ Bloqueada':'! Pendência'); } else ln.push('—'); });
+          ln.push(p==='Liberada'?`✓ OK${rs.length>1?' ('+rs.length+')':''}`:'✕ Bloqueada'); } else ln.push('—'); });
         ln.push(n); return ln; });
       const r0 = r;
       r = tabela(ws, r, cabs, linhas, (c,i,ln)=>{
@@ -494,7 +495,7 @@ async function excel(lista){
         else c.font = { name:'Calibri', size:10, bold:true };
       });
       ws.views = [{ state:'frozen', xSplit:1, ySplit:r0, showGridLines:false }];
-      const n=ws.getCell(r+1,1); n.value='✓ OK = liberada  ·  ! Pendência = liberada com pendência  ·  ✕ Bloqueada = item crítico reprovado  ·  — = sem checklist no dia. Quando há mais de um checklist no dia, vale o pior resultado.';
+      const n=ws.getCell(r+1,1); n.value='✓ OK = liberada  ·  ✕ Bloqueada = item crítico reprovado  ·  — = sem checklist no dia. Quando há mais de um checklist no dia, vale o pior resultado.';
       n.font={name:'Calibri',size:9,italic:true,color:{argb:'FF'+C.mut}};
     }
 

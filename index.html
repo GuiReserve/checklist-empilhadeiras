@@ -280,9 +280,7 @@ function resultado(st, offline, perdeuFotos){
   const nomes = id => (GF.ITENS.find(i=>i[0]===id)||[])[1];
   const cfg = st.status==='Bloqueada'
     ? {c:'var(--n)',i:'!',t:'NÃO OPERAR',d:'Item crítico reprovado. Comunique o responsável do setor imediatamente.'}
-    : st.status==='Liberada'
-    ? {c:'var(--s)',i:'✓',t:'LIBERADA',d:'Checklist registrado. Bom trabalho e opere com segurança.'}
-    : {c:'var(--p)',i:'!',t:'LIBERADA COM PENDÊNCIA',d:'Pode operar, mas informe as pendências ao responsável.'};
+    : {c:'var(--s)',i:'✓',t:'LIBERADA',d:(st.n||st.p)?'Checklist registrado. Os itens marcados com Não ou Parcial foram enviados ao responsável.':'Checklist registrado. Bom trabalho e opere com segurança.'};
   app.innerHTML = `<div class="card result">
     <div class="ic" style="background:${cfg.c}">${cfg.i}</div>
     <div class="big" style="color:${cfg.c}">${cfg.t}</div>

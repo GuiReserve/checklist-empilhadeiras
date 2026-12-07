@@ -63,5 +63,5 @@ GF.status = function (respostas) {
     if (v === 'N') { n++; if (GF.CRITICOS.includes(k)) crit.push(k); }
     if (v === 'P') p++;
   }
-  return { status: crit.length ? 'Bloqueada' : (n || p ? 'Liberada c/ pendência' : 'Liberada'), n, p, crit };
+  return { status: crit.length ? 'Bloqueada' : 'Liberada', n, p, crit };
 };
