@@ -94,7 +94,9 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#fafbfc}
 <script>
 const root = document.getElementById('root');
 let token = null, nome = '', emps = [], regs = [], aba = 'geral';
-try { token = localStorage.getItem('gf_painel_token'); nome = localStorage.getItem('gf_painel_nome') || ''; } catch(e){}
+let filial = 'principal', filialNome = '', setorFil = GF.SETOR;
+try { token = localStorage.getItem('gf_painel_token'); nome = localStorage.getItem('gf_painel_nome') || '';
+  filial = localStorage.getItem('gf_painel_filial') || 'principal'; filialNome = localStorage.getItem('gf_painel_filial_nome') || ''; setorFil = localStorage.getItem('gf_painel_setor') || GF.SETOR; } catch(e){}
 
 const pad = n => String(n).padStart(2,'0');
 const dt = s => { const d=new Date(s); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; };
@@ -120,8 +122,9 @@ function telaLogin(msg){
     const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
     try {
       const r = await GF.api('rpc/emp_login',{method:'POST',body:{p_usuario:document.getElementById('u').value,p_senha:document.getElementById('s').value}});
-      token = r.token; nome = r.nome;
-      try{ localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome); }catch(_){}
+      token = r.token; nome = r.nome; filial = r.filial || 'principal'; filialNome = r.filial_nome || ''; setorFil = r.setor || GF.SETOR;
+      try{ localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome);
+        localStorage.setItem('gf_painel_filial', filial); localStorage.setItem('gf_painel_filial_nome', filialNome); localStorage.setItem('gf_painel_setor', setorFil); }catch(_){}
       iniciar();
     } catch(err){ document.getElementById('le').textContent = err.message; b.disabled=false; b.textContent='Entrar'; }
   };
@@ -140,7 +143,7 @@ function sair(expirou){
 
 function shell(){
   root.innerHTML = `<header>
-    <div class="brand"><b>+GF+</b>Empilhadeiras</div>
+    <div class="brand"><b>+GF+</b>Empilhadeiras${filialNome && filial!=='principal' ? ' · '+GF.esc(filialNome) : ''}</div>
     <nav>${[['geral','Visão geral'],['planilha','Planilha de controle'],['qr','QR Codes']].map(([k,t])=>`<button data-a="${k}" class="${aba===k?'on':''}">${t}</button>`).join('')}</nav>
     <div class="user">${GF.esc(nome)} <button id="bs">Trocar senha</button><button id="bx">Sair</button></div>
   </header><main id="main"></main>`;
@@ -153,7 +156,7 @@ async function iniciar(){
   shell();
   document.getElementById('main').innerHTML = '<div class="empty">Carregando…</div>';
   try {
-    emps = await GF.api('emp_empilhadeiras?select=*&order=ordem');
+    emps = (await GF.api('emp_empilhadeiras?select=*&order=ordem')).filter(e=>(e.filial||'principal')===filial);
     const de = new Date(); de.setDate(de.getDate()-90);
     regs = (await rpc('emp_listar_checklists',{p_de:de.toISOString()})).map(r=>Object.assign(r,{status:r.status==='Bloqueada'?'Bloqueada':'Liberada'}));
   } catch(e){ if(token) document.getElementById('main').innerHTML = `<div class="empty">Erro ao carregar: ${GF.esc(e.message)}</div>`; return; }
@@ -162,7 +165,9 @@ async function iniciar(){
 
 function render(){ ({geral:vGeral, planilha:vPlanilha, qr:vQR})[aba](); }
 
+const SEM_EMP = '<div class="empty" style="background:#fff;border-radius:12px">Nenhuma empilhadeira cadastrada nesta filial ainda.<br>Assim que forem cadastradas, elas aparecem aqui com o QR Code de cada uma.</div>';
 function vGeral(){
+  if(!emps.length){ document.getElementById('main').innerHTML = '<h2>Visão geral</h2><p class="sub">'+GF.esc(setorFil)+'</p>'+SEM_EMP; return; }
   const hoje = ymd(new Date());
   const hojeRegs = regs.filter(r=>ymd(new Date(r.created_at))===hoje);
   const feitasHoje = new Set(hojeRegs.map(r=>r.empilhadeira));
@@ -341,7 +346,7 @@ async function excel(lista){
       const t = ws.getCell(1,1); t.value = `+GF+   ${titulo}`;
       t.font = { name:'Calibri', size:18, bold:true, color:{ argb:'FFFFFFFF' } }; t.fill = fill(C.ink);
       t.alignment = { vertical:'middle', indent:1 }; ws.getRow(1).height = 36;
-      const s = ws.getCell(2,1); s.value = `Logística - Expedição   ·   ${filtrosTxt}`;
+      const s = ws.getCell(2,1); s.value = `${setorFil}   ·   ${filtrosTxt}`;
       s.font = { name:'Calibri', size:10, color:{ argb:'FFD0D4DA' } }; s.fill = fill(C.ink); s.alignment = { vertical:'middle', indent:1 }; ws.getRow(2).height = 20;
       const z = ws.getCell(3,1); z.fill = fill(C.acc); ws.getRow(3).height = 5;
       const g = ws.getCell(4,1); g.value = geradoTxt; g.font = { name:'Calibri', size:9, italic:true, color:{ argb:'FF'+C.mut } };
@@ -558,6 +563,7 @@ async function excel(lista){
 
 
 function vQR(){
+  if(!emps.length){ document.getElementById('main').innerHTML = '<h2>QR Codes</h2>'+SEM_EMP; return; }
   document.getElementById('main').innerHTML = `
   <div class="noprint" style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:14px">
     <div><h2>QR Codes</h2><p class="sub" style="margin:0">Imprima e cole cada etiqueta na sua empilhadeira. O operador aponta a câmera do celular e o checklist abre já com a empilhadeira certa.</p></div>

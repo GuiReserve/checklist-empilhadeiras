@@ -125,7 +125,7 @@ function desenhaFotos(id){
   b.style.display = lista.length >= MAX_FOTOS ? 'none' : '';
   b.lastChild.textContent = lista.length ? 'Tirar outra foto' : 'Tirar foto do problema';
 }
-let emp = null, turno = null;
+let emp = null, turno = null, setor = GF.SETOR, filiais = [];
 const FILA = 'gf_fila_checklists';
 
 function turnoSugerido(){ const h=new Date().getHours(); return h>=6&&h<14?'1º Turno':h>=14&&h<22?'2º Turno':'3º Turno'; }
@@ -160,10 +160,14 @@ async function enviarFila(){
 async function init(){
   enviarFila();
   let lista = [];
-  try { lista = await GF.api('emp_empilhadeiras?select=*&order=ordem'); }
+  try {
+    lista = await GF.api('emp_empilhadeiras?select=*&order=ordem');
+    try { filiais = await GF.api('emp_filiais?select=*'); } catch(_){ filiais = []; }
+  }
   catch(e){ app.innerHTML = '<div class="card err">Sem conexão. Verifique a internet e recarregue a página.</div>'; return; }
   emp = lista.find(x => x.codigo === codigo);
   if(!emp){ return picker(lista); }
+  const fil = filiais.find(f=>f.codigo===emp.filial); if(fil) setor = fil.setor;
   document.getElementById('eqbox').innerHTML =
     `<h1>${GF.esc(emp.codigo === emp.modelo ? emp.codigo : emp.marca+' '+emp.modelo)}</h1>
      <div class="meta"><span class="tag">${GF.esc(emp.propriedade)}</span><br>${GF.esc(emp.marca)} · ${String(emp.capacidade_t).replace('.',',')} t</div>`;
@@ -173,8 +177,13 @@ async function init(){
 
 function picker(lista){
   document.getElementById('eqbox').innerHTML = '<h1>Selecione</h1>';
+  const fq = (params.get('f')||'').toLowerCase();
+  if(fq) lista = lista.filter(e=>e.filial===fq);
+  const grupos = [...new Set(lista.map(e=>e.filial))];
+  const nomeFil = c => (filiais.find(f=>f.codigo===c)||{}).nome || c;
+  const item = e => `<a href="?e=${encodeURIComponent(e.codigo)}"><span>${GF.esc(e.codigo===e.modelo?e.codigo:e.marca+' '+e.modelo)}</span><small>${GF.esc(e.marca)} · ${String(e.capacidade_t).replace('.',',')} t · ${GF.esc(e.propriedade)}</small></a>`;
   app.innerHTML = `<p style="color:var(--mut);margin:4px 2px 12px">Escaneie o QR Code da empilhadeira ou escolha abaixo:</p>
-   <div class="picker">${lista.map(e=>`<a href="?e=${encodeURIComponent(e.codigo)}"><span>${GF.esc(e.codigo===e.modelo?e.codigo:e.marca+' '+e.modelo)}</span><small>${GF.esc(e.marca)} · ${String(e.capacidade_t).replace('.',',')} t · ${GF.esc(e.propriedade)}</small></a>`).join('')}</div>`;
+   ${grupos.map(g=>`${grupos.length>1?`<div style="font-weight:700;color:var(--mut);margin:16px 4px 8px;text-transform:uppercase;font-size:13px;letter-spacing:.06em">${GF.esc(nomeFil(g))}</div>`:''}<div class="picker">${lista.filter(e=>e.filial===g).map(item).join('')}</div>`).join('')}`;
 }
 
 function form(){
@@ -192,7 +201,7 @@ function form(){
     </div>
     <label class="f" style="margin-top:14px">Turno *</label>
     <div class="seg" id="turnos">${GF.TURNOS.map(t=>`<button type="button" data-t="${t}" class="${t===turno?'on':''}">${t.replace(' Turno','').replace('Turno ','')}</button>`).join('')}</div>
-    <div style="font-size:13px;color:var(--mut);margin-top:10px">Setor: ${GF.esc(GF.SETOR)}</div>
+    <div style="font-size:13px;color:var(--mut);margin-top:10px">Setor: ${GF.esc(setor)}</div>
   </div>
   <div class="legend"><span><b style="background:var(--s)">S</b>Sim</span><span><b style="background:var(--n)">N</b>Não</span><span><b style="background:var(--p)">P</b>Parcial</span><span><b style="background:var(--na);width:auto;padding:1px 5px">—</b>Máquina não possui</span></div>
   ${GF.ITENS.map(([id,txt,txtOp])=>`
@@ -259,7 +268,7 @@ document.getElementById('enviar').onclick = async () => {
     if(lista.length) fotosCont[id] = lista.length;
   }
   const novoId = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);}));
-  const reg = { id: novoId, fotos: fotosCont, empilhadeira: emp.codigo, operador: op, matricula: mat || null, turno, setor: GF.SETOR, horimetro: hor,
+  const reg = { id: novoId, fotos: fotosCont, empilhadeira: emp.codigo, operador: op, matricula: mat || null, turno, setor, horimetro: hor,
     respostas: resp, obs_itens: obsItens, observacoes: document.getElementById('obsg').value.trim() || null };
   const btn = document.getElementById('enviar'); btn.disabled = true; btn.textContent = 'Enviando…';
   if(fotosEnvio.length) btn.textContent = 'Enviando fotos…';
