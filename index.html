@@ -84,7 +84,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
   <button class="btn" id="enviar">Enviar</button>
 </div></div>
 
-<script src="config.js?v=20261209"></script>
+<script src="config.js?v=20261210"></script>
 <script>
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -187,15 +187,13 @@ function picker(lista){
 
 function form(){
   turno = turnoSugerido();
-  let nome = '', mat = '';
-  try{ nome = localStorage.getItem('gf_operador')||''; mat = localStorage.getItem('gf_matricula')||''; }catch(e){}
+  let mat = '';
+  try{ localStorage.removeItem('gf_operador'); mat = localStorage.getItem('gf_matricula')||''; }catch(e){}
   app.innerHTML = `
   <div class="pend" id="pend"></div>
   <div class="card">
-    <label class="f" for="op">Operador *</label>
-    <input id="op" autocomplete="name" placeholder="Nome completo" value="${GF.esc(nome)}">
-    <div class="row">
-      <div><label class="f" for="mat">Matrícula</label><input id="mat" inputmode="numeric" value="${GF.esc(mat)}"></div>
+    <div class="row" style="margin-top:0">
+      <div><label class="f" for="mat">Matrícula *</label><input id="mat" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Sua matrícula" value="${GF.esc(mat)}"></div>
       <div><label class="f" for="hor">Horímetro</label><input id="hor" inputmode="decimal" placeholder="Ex.: 1250,5"></div>
     </div>
     <label class="f" style="margin-top:14px">Turno *</label>
@@ -246,8 +244,8 @@ function prog(){
 }
 
 document.getElementById('enviar').onclick = async () => {
-  const op = document.getElementById('op').value.trim();
-  if(op.length < 2){ alertCampo('op','Informe o nome do operador'); return; }
+  const mat = document.getElementById('mat').value.trim();
+  if(!mat){ alertCampo('mat','Informe sua matrícula'); return; }
   const falt = GF.ITENS.map(i=>i[0]).filter(id=>!resp[id]);
   document.querySelectorAll('.item').forEach(x=>x.classList.remove('miss'));
   if(falt.length){
@@ -256,10 +254,9 @@ document.getElementById('enviar').onclick = async () => {
     return;
   }
   document.querySelectorAll('[data-obs]').forEach(i=>{ const v=i.value.trim(); if(v && (resp[i.dataset.obs]==='N'||resp[i.dataset.obs]==='P')) obsItens[i.dataset.obs]=v; });
-  const mat = document.getElementById('mat').value.trim();
   const horTxt = document.getElementById('hor').value.trim().replace(/\./g,'').replace(',','.');
   const hor = horTxt && !isNaN(+horTxt) ? +horTxt : null;
-  try{ localStorage.setItem('gf_operador', op); localStorage.setItem('gf_matricula', mat); }catch(e){}
+  try{ localStorage.setItem('gf_matricula', mat); }catch(e){}
   const fotosEnvio = [], fotosCont = {};
   for(const [id, lista] of Object.entries(fotos)){
     if(resp[id] !== 'N' && resp[id] !== 'P') continue;
@@ -267,7 +264,7 @@ document.getElementById('enviar').onclick = async () => {
     if(lista.length) fotosCont[id] = lista.length;
   }
   const novoId = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);}));
-  const reg = { id: novoId, fotos: fotosCont, empilhadeira: emp.codigo, operador: op, matricula: mat || null, turno, setor, horimetro: hor,
+  const reg = { id: novoId, fotos: fotosCont, empilhadeira: emp.codigo, matricula: mat, turno, setor, horimetro: hor,
     respostas: resp, obs_itens: obsItens, observacoes: document.getElementById('obsg').value.trim() || null };
   const btn = document.getElementById('enviar'); btn.disabled = true; btn.textContent = 'Enviando…';
   if(fotosEnvio.length) btn.textContent = 'Enviando fotos…';

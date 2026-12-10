@@ -88,7 +88,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#fafbfc}
 <div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('on')"><div class="mbox" id="mbox"></div></div>
 <div class="zoom" id="zoom" onclick="this.classList.remove('on')"><img id="zoomimg" alt="Foto ampliada"></div>
 
-<script src="config.js?v=20261209"></script>
+<script src="config.js?v=20261210"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
@@ -144,7 +144,7 @@ function sair(expirou){
 function shell(){
   root.innerHTML = `<header>
     <div class="brand"><b>+GF+</b>Empilhadeiras${filialNome && filial!=='principal' ? ' · '+GF.esc(filialNome) : ''}</div>
-    <nav>${[['geral','Visão geral'],['planilha','Planilha de controle'],['qr','QR Codes']].map(([k,t])=>`<button data-a="${k}" class="${aba===k?'on':''}">${t}</button>`).join('')}</nav>
+    <nav>${[['geral','Visão geral'],['planilha','Planilha de controle'],['operadores','Operadores'],['qr','QR Codes']].map(([k,t])=>`<button data-a="${k}" class="${aba===k?'on':''}">${t}</button>`).join('')}</nav>
     <div class="user">${GF.esc(nome)} <button id="bs">Trocar senha</button><button id="bx">Sair</button></div>
   </header><main id="main"></main>`;
   root.querySelector('nav').onclick = e => { const b=e.target.closest('button'); if(!b) return; aba=b.dataset.a; shell(); render(); };
@@ -159,11 +159,61 @@ async function iniciar(){
     emps = (await GF.api('emp_empilhadeiras?select=*&order=ordem')).filter(e=>(e.filial||'principal')===filial);
     const de = new Date(); de.setDate(de.getDate()-90);
     regs = (await rpc('emp_listar_checklists',{p_de:de.toISOString()})).map(r=>Object.assign(r,{status:r.status==='Bloqueada'?'Bloqueada':'Liberada'}));
+    await carregarOperadores();
   } catch(e){ if(token) document.getElementById('main').innerHTML = `<div class="empty">Erro ao carregar: ${GF.esc(e.message)}</div>`; return; }
   render();
 }
 
-function render(){ ({geral:vGeral, planilha:vPlanilha, qr:vQR})[aba](); }
+function render(){ ({geral:vGeral, planilha:vPlanilha, operadores:vOperadores, qr:vQR})[aba](); }
+
+// ===== Operadores (LGPD: o checklist só grava a matrícula; o nome fica aqui, protegido pela senha)
+let opMap = {};
+async function carregarOperadores(){
+  const lst = await rpc('emp_operadores_listar');
+  opMap = {}; lst.forEach(o=>opMap[o.matricula]=o.nome);
+}
+const matOf = r => (r.matricula||'').trim();
+function nomeOp(r){
+  if(!r) return '—';
+  const m = matOf(r);
+  if(m && opMap[m]) return opMap[m];
+  if(r.operador) return r.operador;          // checklists antigos, antes da mudança
+  return m ? `Mat. ${m} (sem cadastro)` : '—';
+}
+function vOperadores(){
+  const usos = {}; regs.forEach(r=>{ const m=matOf(r); if(!m) return; const u=usos[m]=usos[m]||{n:0,ult:null}; u.n++; if(!u.ult||r.created_at>u.ult) u.ult=r.created_at; });
+  const semCad = Object.keys(usos).filter(m=>!opMap[m]).sort();
+  const lista = Object.entries(opMap).sort((a,b)=>a[1].localeCompare(b[1],'pt'));
+  document.getElementById('main').innerHTML = `
+  <h2>Operadores</h2><p class="sub">Pela LGPD, o checklist do celular grava só a <b>matrícula</b>. Aqui você liga cada matrícula ao nome do operador. Só quem entra com a senha do painel vê esta lista.</p>
+  ${semCad.length?`<div style="background:var(--p2);border:1px solid #f0d58a;border-radius:12px;padding:14px;margin-bottom:14px">
+    <b>Matrículas sem nome cadastrado (${semCad.length})</b><div style="font-size:13.5px;color:var(--mut);margin:2px 0 10px">Apareceram em checklists. Digite o nome e salve.</div>
+    ${semCad.map(m=>`<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><span style="min-width:120px;font-weight:700">Mat. ${GF.esc(m)}</span>
+      <input data-semcad="${GF.esc(m)}" placeholder="Nome do operador" maxlength="80" style="flex:1;min-width:200px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px">
+      <button class="btn" data-salvarsem="${GF.esc(m)}">Salvar</button></div>`).join('')}
+  </div>`:''}
+  <div class="filters"><label>Matrícula<input id="om" maxlength="30" inputmode="numeric"></label>
+    <label style="flex:1">Nome<input id="on" maxlength="80" style="min-width:240px"></label>
+    <button class="btn acc" id="osalvar">Adicionar / atualizar</button><div class="err" id="oerr" style="width:100%;margin:0"></div></div>
+  <div class="tw">${lista.length?`<table><thead><tr><th>Matrícula</th><th>Nome</th><th>Checklists (90 dias)</th><th>Último checklist</th><th></th></tr></thead><tbody>
+    ${lista.map(([m,n])=>`<tr style="cursor:default"><td><b>${GF.esc(m)}</b></td><td>${GF.esc(n)}</td><td>${usos[m]?usos[m].n:0}</td><td>${usos[m]?dt(usos[m].ult)+' '+hr(usos[m].ult):'—'}</td>
+      <td style="text-align:right"><button class="btn ghost" data-editar="${GF.esc(m)}" style="padding:5px 10px">Editar</button>
+      <button class="btn ghost" data-remover="${GF.esc(m)}" style="padding:5px 10px;color:var(--n)">Remover</button></td></tr>`).join('')}
+  </tbody></table>`:'<div class="empty">Nenhum operador cadastrado ainda.</div>'}</div>`;
+  const salvar = async (m, n, errEl) => {
+    try { await rpc('emp_operador_salvar',{p_matricula:m,p_nome:n}); await carregarOperadores(); vOperadores(); aviso('Operador salvo.'); }
+    catch(e){ (errEl||document.getElementById('oerr')).textContent = e.message; }
+  };
+  document.getElementById('osalvar').onclick = () => salvar(om.value.trim(), on.value.trim());
+  document.querySelectorAll('[data-salvarsem]').forEach(b=>b.onclick=()=>{ const m=b.dataset.salvarsem; salvar(m, document.querySelector(`[data-semcad="${CSS.escape(m)}"]`).value.trim()); });
+  document.querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>{ om.value=b.dataset.editar; on.value=opMap[b.dataset.editar]||''; on.focus(); scrollTo(0,0); });
+  document.querySelectorAll('[data-remover]').forEach(b=>b.onclick=async()=>{
+    const m=b.dataset.remover;
+    if(b.dataset.conf!=='1'){ b.dataset.conf='1'; b.textContent='Confirmar?'; return; }
+    try { await rpc('emp_operador_excluir',{p_matricula:m}); await carregarOperadores(); vOperadores(); aviso('Operador removido do cadastro.'); }
+    catch(e){ document.getElementById('oerr').textContent = e.message; }
+  });
+}
 
 const SEM_EMP = '<div class="empty" style="background:#fff;border-radius:12px">Nenhuma empilhadeira cadastrada nesta filial ainda.<br>Assim que forem cadastradas, elas aparecem aqui com o QR Code de cada uma.</div>';
 function vGeral(){
@@ -189,7 +239,7 @@ function vGeral(){
       <div class="m">${GF.esc(e.marca)} · ${String(e.capacidade_t).replace('.',',')} t · ${GF.esc(e.propriedade)}</div>
       <dl><dt>Checklist hoje</dt><dd style="color:${feitasHoje.has(e.codigo)?'var(--s)':'var(--n)'}">${feitasHoje.has(e.codigo)?'Feito':'Pendente'}</dd>
       <dt>Último</dt><dd>${u?dt(u.created_at)+' '+hr(u.created_at):'—'}</dd>
-      <dt>Operador</dt><dd>${GF.esc(u?.operador||'—')}</dd>
+      <dt>Operador</dt><dd>${GF.esc(u?nomeOp(u):'—')}</dd>
       <dt>Turno</dt><dd>${GF.esc(u?.turno||'—')}</dd>
       ${u&&u.criticos.length?`<dt>Críticos</dt><dd style="color:var(--n)">${u.criticos.join(', ')}</dd>`:''}</dl>
     </div>`;}).join('')}</div>`;
@@ -224,7 +274,7 @@ function vPlanilha(){
     ${itens.map(i=>`<th class="it" title="${GF.esc(GF.ITENS.find(x=>x[0]===i)[1])}">${i}</th>`).join('')}<th>Observações</th></tr></thead><tbody>
     ${lista.map(r=>`<tr data-id="${r.id}">
       <td class="sticky">${dt(r.created_at)}</td><td>${hr(r.created_at)}</td><td><b>${GF.esc(nomeEmp(empByCod(r.empilhadeira)))}</b></td>
-      <td>${GF.esc(r.operador)}</td><td>${GF.esc(r.matricula||'')}</td><td>${GF.esc(r.turno)}</td><td>${r.horimetro??''}</td>
+      <td>${GF.esc(nomeOp(r))}</td><td>${GF.esc(r.matricula||'')}</td><td>${GF.esc(r.turno)}</td><td>${r.horimetro??''}</td>
       <td><span class="pill ${pillCls(r.status)}">${GF.esc(r.status)}</span></td><td>${r.qtd_nao}</td><td>${r.qtd_parcial}</td><td>${nFotos(r)?`<span class="cam">📷 ${nFotos(r)}</span>`:''}</td>
       ${itens.map(i=>{const v=r.respostas[i]||'';return `<td class="it c-${v}"${v==='NA'?' title="Máquina não possui"':''}>${v==='NA'?'—':v}</td>`;}).join('')}
       <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis">${GF.esc(r.observacoes||'')}</td></tr>`).join('')}
@@ -276,7 +326,7 @@ function detalhe(id){
     <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
       <div><h3>${GF.esc(nomeEmp(e))}</h3><div style="color:var(--mut)">${dt(r.created_at)} às ${hr(r.created_at)} · ${GF.esc(r.turno)}</div></div>
       <span class="pill ${pillCls(r.status)}">${GF.esc(r.status)}</span></div>
-    <p style="margin:14px 0 6px"><b>Operador:</b> ${GF.esc(r.operador)}${r.matricula?' · Mat. '+GF.esc(r.matricula):''}${r.horimetro!=null?' · Horímetro '+r.horimetro:''}<br><b>Setor:</b> ${GF.esc(r.setor)}</p>
+    <p style="margin:14px 0 6px"><b>Operador:</b> ${GF.esc(nomeOp(r))}${r.matricula?' · Mat. '+GF.esc(r.matricula):''}${r.horimetro!=null?' · Horímetro '+r.horimetro:''}<br><b>Setor:</b> ${GF.esc(r.setor)}</p>
     ${r.observacoes?`<p style="background:#f6f7f9;padding:10px;border-radius:8px"><b>Observações:</b> ${GF.esc(r.observacoes)}</p>`:''}
     ${nFotos(r)?`<p id="ftload" style="color:var(--mut)">📷 Carregando ${nFotos(r)} foto(s)…</p>`:''}
     <div>${GF.ITENS.map(([i,t])=>{const v=r.respostas[i]||'—';const o=(r.obs_itens||{})[i];
@@ -463,7 +513,7 @@ async function excel(lista){
       let r = cabecalho(ws, 'Itens marcados com Não ou Parcial', cabs.length);
       const linhas = [];
       lista.forEach(rg=>GF.ITENS.forEach(([id,txt])=>{ const v=rg.respostas[id]; if(v==='N'||v==='P')
-        linhas.push([xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), rg.operador, rg.turno, id, txt,
+        linhas.push([xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), nomeOp(rg), rg.turno, id, txt,
           RESP_LONGO[v], GF.CRITICOS.includes(id)?'Sim':'Não', (rg.obs_itens||{})[id]||'', ((rg.fotos||{})[id])||'', rg.status]); }));
       const r0 = r;
       if(linhas.length){
@@ -534,7 +584,7 @@ async function excel(lista){
       const cabs = [...base, ...GF.ITENS.map(([id,txt])=>({t:id, nota:txt})), {t:'Observações por item',al:'left',wrap:true},{t:'Observações gerais',al:'left',wrap:true}];
       ws.columns = [12,8,15,22,11,13,11,20,13,7,7,7, ...GF.ITENS.map(()=>6.5), 40, 40].map(w=>({width:w}));
       let r = cabecalho(ws, 'Registros completos', cabs.length);
-      const linhas = lista.map(rg=>[xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), rg.operador, rg.matricula||'', rg.turno,
+      const linhas = lista.map(rg=>[xData(rg.created_at), xHora(rg.created_at), nomeEmp(empByCod(rg.empilhadeira)), nomeOp(rg), rg.matricula||'', rg.turno,
         rg.horimetro??'', rg.status, rg.criticos.join(', '), rg.qtd_nao, rg.qtd_parcial, nFotos(rg)||'',
         ...GF.ITENS.map(([i])=>{ const v=rg.respostas[i]; return v==='NA'?'—':(v||''); }),
         Object.entries(rg.obs_itens||{}).map(([k,v])=>`${k}: ${v}`).join(' | '), rg.observacoes||'']);
