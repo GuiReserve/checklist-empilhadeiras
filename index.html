@@ -84,7 +84,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
   <button class="btn" id="enviar">Enviar</button>
 </div></div>
 
-<script src="config.js?v=20261210"></script>
+<script src="config.js?v=20261210b"></script>
 <script>
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -193,7 +193,7 @@ function form(){
   <div class="pend" id="pend"></div>
   <div class="card">
     <div class="row" style="margin-top:0">
-      <div><label class="f" for="mat">Matrícula *</label><input id="mat" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Sua matrícula" value="${GF.esc(mat)}"></div>
+      <div><label class="f" for="mat">Matrícula *</label><input id="mat" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Sua matrícula" value="${GF.esc(mat)}"><div id="matmsg" style="font-size:13px;font-weight:600;margin-top:5px;min-height:1em"></div></div>
       <div><label class="f" for="hor">Horímetro</label><input id="hor" inputmode="decimal" placeholder="Ex.: 1250,5"></div>
     </div>
     <label class="f" style="margin-top:14px">Turno *</label>
@@ -233,8 +233,24 @@ function form(){
     prog();
   });
   prog();
+  const mi = document.getElementById('mat');
+  let tm; mi.addEventListener('input', ()=>{ clearTimeout(tm); matOk = null; tm = setTimeout(conferirMat, 500); });
+  if(mi.value.trim()) conferirMat();
   let fila=[]; try{ fila=JSON.parse(localStorage.getItem(FILA)||'[]'); }catch(e){}
   if(fila.length){ const p=document.getElementById('pend'); p.style.display='block'; p.textContent=`${fila.length} checklist(s) salvos sem internet serão enviados automaticamente.`; }
+}
+
+let matOk = null; // null = não conferida / sem internet
+async function conferirMat(){
+  const el = document.getElementById('mat'), msg = document.getElementById('matmsg'), m = el.value.trim();
+  if(!m){ matOk = null; msg.textContent = ''; el.style.borderColor = ''; return null; }
+  try {
+    matOk = await GF.api('rpc/emp_matricula_ok',{method:'POST',body:{p_empilhadeira:emp.codigo,p_matricula:m}});
+  } catch(e){ matOk = null; msg.textContent = ''; return null; }
+  if(el.value.trim() !== m) return matOk;
+  msg.textContent = matOk ? '✓ Matrícula cadastrada' : '✕ Matrícula não cadastrada. Procure o responsável do setor.';
+  msg.style.color = matOk ? 'var(--s)' : 'var(--n)'; el.style.borderColor = matOk ? 'var(--s)' : 'var(--n)';
+  return matOk;
 }
 
 function prog(){
@@ -246,6 +262,8 @@ function prog(){
 document.getElementById('enviar').onclick = async () => {
   const mat = document.getElementById('mat').value.trim();
   if(!mat){ alertCampo('mat','Informe sua matrícula'); return; }
+  const ok = await conferirMat();
+  if(ok === false){ document.getElementById('mat').scrollIntoView({behavior:'smooth',block:'center'}); return; }
   const falt = GF.ITENS.map(i=>i[0]).filter(id=>!resp[id]);
   document.querySelectorAll('.item').forEach(x=>x.classList.remove('miss'));
   if(falt.length){

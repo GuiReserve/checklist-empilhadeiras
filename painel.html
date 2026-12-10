@@ -88,7 +88,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#fafbfc}
 <div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('on')"><div class="mbox" id="mbox"></div></div>
 <div class="zoom" id="zoom" onclick="this.classList.remove('on')"><img id="zoomimg" alt="Foto ampliada"></div>
 
-<script src="config.js?v=20261210"></script>
+<script src="config.js?v=20261210b"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
@@ -177,7 +177,6 @@ function nomeOp(r){
   if(!r) return '—';
   const m = matOf(r);
   if(m && opMap[m]) return opMap[m];
-  if(r.operador) return r.operador;          // checklists antigos, antes da mudança
   return m ? `Mat. ${m} (sem cadastro)` : '—';
 }
 function vOperadores(){
@@ -185,7 +184,7 @@ function vOperadores(){
   const semCad = Object.keys(usos).filter(m=>!opMap[m]).sort();
   const lista = Object.entries(opMap).sort((a,b)=>a[1].localeCompare(b[1],'pt'));
   document.getElementById('main').innerHTML = `
-  <h2>Operadores</h2><p class="sub">Pela LGPD, o checklist do celular grava só a <b>matrícula</b>. Aqui você liga cada matrícula ao nome do operador. Só quem entra com a senha do painel vê esta lista.</p>
+  <h2>Operadores</h2><p class="sub">Pela LGPD, o checklist do celular grava só a <b>matrícula</b>, e o operador só consegue enviar checklist se a matrícula estiver cadastrada aqui. O nome fica só neste cadastro, que apenas quem tem a senha do painel vê.</p>
   ${semCad.length?`<div style="background:var(--p2);border:1px solid #f0d58a;border-radius:12px;padding:14px;margin-bottom:14px">
     <b>Matrículas sem nome cadastrado (${semCad.length})</b><div style="font-size:13.5px;color:var(--mut);margin:2px 0 10px">Apareceram em checklists. Digite o nome e salve.</div>
     ${semCad.map(m=>`<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><span style="min-width:120px;font-weight:700">Mat. ${GF.esc(m)}</span>
