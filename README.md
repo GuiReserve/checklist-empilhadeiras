@@ -35,3 +35,9 @@ Para incluir uma empilhadeira nova, insira uma linha em `emp_empilhadeiras` e ge
 
 ---
 Desenvolvido por **Guilherme Torres**.
+
+## Verificação em duas etapas (painel)
+
+O painel exige senha + código de 6 números de um aplicativo autenticador (Google Authenticator ou Microsoft Authenticator).
+No primeiro acesso de cada usuário, o painel mostra um QR Code para cadastrar o aplicativo.
+Se o responsável perder o celular, o autenticador dele precisa ser zerado no banco (`emp_priv.gestores`: `totp_ativo = false`, `totp_segredo = null`); no próximo login ele cadastra de novo.

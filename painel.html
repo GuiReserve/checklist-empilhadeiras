@@ -107,8 +107,15 @@ const nomeEmp = e => e.codigo===e.modelo ? e.codigo : `${e.marca} ${e.modelo}`;
 const empByCod = c => emps.find(e=>e.codigo===c) || {codigo:c, marca:'', modelo:c};
 const urlChecklist = c => new URL('./?e=' + encodeURIComponent(c), location.href).href;
 
+function salvarSessao(r){
+  token = r.token; nome = r.nome; filial = r.filial || 'principal'; filialNome = r.filial_nome || ''; setorFil = r.setor || GF.SETOR;
+  try{ localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome);
+    localStorage.setItem('gf_painel_filial', filial); localStorage.setItem('gf_painel_filial_nome', filialNome); localStorage.setItem('gf_painel_setor', setorFil); }catch(_){}
+}
+const LOGIN_TOPO = `<header><div class="brand"><b>+GF+</b>Empilhadeiras</div></header>`;
+
 function telaLogin(msg){
-  root.innerHTML = `<header><div class="brand"><b>+GF+</b>Empilhadeiras</div></header>
+  root.innerHTML = LOGIN_TOPO + `
   <form class="login" id="fl">
     <h1>Painel de Controle</h1>
     <div style="color:var(--mut)">Acesso do responsável do setor</div>
@@ -120,13 +127,86 @@ function telaLogin(msg){
   document.getElementById('fl').onsubmit = async e => {
     e.preventDefault();
     const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
+    const u = document.getElementById('u').value, sn = document.getElementById('s').value;
     try {
-      const r = await GF.api('rpc/emp_login',{method:'POST',body:{p_usuario:document.getElementById('u').value,p_senha:document.getElementById('s').value}});
-      token = r.token; nome = r.nome; filial = r.filial || 'principal'; filialNome = r.filial_nome || ''; setorFil = r.setor || GF.SETOR;
-      try{ localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome);
-        localStorage.setItem('gf_painel_filial', filial); localStorage.setItem('gf_painel_filial_nome', filialNome); localStorage.setItem('gf_painel_setor', setorFil); }catch(_){}
-      iniciar();
+      const r = await GF.api('rpc/emp_login',{method:'POST',body:{p_usuario:u,p_senha:sn}});
+      if(r.precisa_codigo) return telaCodigo(u, sn);
+      if(!r.totp_ativo){ token = r.token; return telaCadastro2FA(r); }
+      salvarSessao(r); iniciar();
     } catch(err){ document.getElementById('le').textContent = err.message; b.disabled=false; b.textContent='Entrar'; }
+  };
+}
+
+function campoCodigo(){
+  return `<input id="cod" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" placeholder="000 000"
+    style="font-size:28px;letter-spacing:.25em;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:700" required>`;
+}
+
+function telaCodigo(u, sn, msg){
+  root.innerHTML = LOGIN_TOPO + `
+  <form class="login" id="fc">
+    <h1>Código de verificação</h1>
+    <div style="color:var(--mut)">Abra o aplicativo autenticador no seu celular e digite o código de 6 números de <b>GF Empilhadeiras</b>.</div>
+    <label for="cod">Código</label>${campoCodigo()}
+    <button class="btn acc">Confirmar</button>
+    <div class="err" id="ce">${GF.esc(msg||'')}</div>
+    <div style="margin-top:14px;font-size:13px"><a href="#" id="voltar" style="color:var(--mut)">← Voltar</a></div>
+  </form>`;
+  const ci = document.getElementById('cod'); ci.focus();
+  ci.oninput = () => { const d = ci.value.replace(/\D/g,''); if(d.length===6) document.getElementById('fc').requestSubmit(); };
+  document.getElementById('voltar').onclick = e => { e.preventDefault(); telaLogin(); };
+  document.getElementById('fc').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.target.querySelector('button'); if(b.disabled) return; b.disabled = true; b.textContent = 'Conferindo…';
+    try {
+      const r = await GF.api('rpc/emp_login',{method:'POST',body:{p_usuario:u,p_senha:sn,p_codigo:ci.value.replace(/\D/g,'')}});
+      if(!r.token) throw new Error('Não foi possível entrar. Tente de novo.');
+      sn = null; salvarSessao(r); iniciar();
+    } catch(err){
+      if(/Usuário ou senha|tentativas/.test(err.message)) return telaLogin(err.message);
+      document.getElementById('ce').textContent = err.message; ci.value=''; ci.focus(); b.disabled=false; b.textContent='Confirmar';
+    }
+  };
+}
+
+async function telaCadastro2FA(r){
+  root.innerHTML = LOGIN_TOPO + `<div class="login" style="max-width:460px"><h1>Ative a verificação em duas etapas</h1><div style="color:var(--mut)">Carregando…</div></div>`;
+  let g;
+  try { g = await GF.api('rpc/emp_totp_gerar',{method:'POST',body:{p_token:token}}); }
+  catch(e){ return telaLogin(/SESSAO/.test(e.message)?'O tempo para ativar acabou. Entre de novo.':e.message); }
+  let qrSvg = '';
+  try { const q = qrcode(0,'M'); q.addData(g.uri); q.make(); qrSvg = q.createSvgTag({cellSize:5,margin:2,scalable:true}); } catch(_){}
+  const segFmt = g.segredo.replace(/(.{4})/g,'$1 ').trim();
+  root.innerHTML = LOGIN_TOPO + `
+  <form class="login" id="fa" style="max-width:460px">
+    <h1>Ative a verificação em duas etapas</h1>
+    <div style="color:var(--mut);font-size:14.5px;line-height:1.45">Para proteger o painel, além da senha será pedido um código do celular. Faça isso <b>uma vez só</b>:</div>
+    <ol style="font-size:14.5px;line-height:1.5;padding-left:20px;margin:12px 0">
+      <li>Instale o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b> no seu celular.</li>
+      <li>No aplicativo, toque em <b>+</b> e escolha <b>Ler código QR</b>.</li>
+      <li>Aponte para o código abaixo e digite os 6 números que aparecerem.</li>
+    </ol>
+    <div style="background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px;text-align:center">
+      <div style="max-width:220px;margin:0 auto">${qrSvg}</div>
+      <div style="font-size:12.5px;color:var(--mut);margin-top:6px">Não consegue ler? Digite esta chave no aplicativo:</div>
+      <div style="font-family:monospace;font-size:15px;font-weight:700;letter-spacing:.04em;word-break:break-all;margin-top:4px;user-select:all">${GF.esc(segFmt)}</div>
+    </div>
+    <label for="cod">Código de 6 números</label>${campoCodigo()}
+    <button class="btn acc">Ativar e entrar</button>
+    <div class="err" id="ae"></div>
+    <div style="font-size:12.5px;color:var(--mut);margin-top:10px">Você tem 15 minutos para concluir. Não compartilhe este QR Code com ninguém.</div>
+  </form>`;
+  const ci = document.getElementById('cod');
+  document.getElementById('fa').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Conferindo…';
+    try {
+      await GF.api('rpc/emp_totp_ativar',{method:'POST',body:{p_token:token,p_codigo:ci.value.replace(/\D/g,'')}});
+      salvarSessao(Object.assign({}, r, {token})); aviso('Verificação em duas etapas ativada.'); iniciar();
+    } catch(err){
+      if(/SESSAO/.test(err.message)) return telaLogin('O tempo para ativar acabou. Entre de novo.');
+      document.getElementById('ae').textContent = err.message; ci.value=''; ci.focus(); b.disabled=false; b.textContent='Ativar e entrar';
+    }
   };
 }
 
