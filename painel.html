@@ -257,6 +257,7 @@ function nomeOp(r){
   if(!r) return '—';
   const m = matOf(r);
   if(m && opMap[m]) return opMap[m];
+  if(r.operador) return r.operador;          // checklists antigos, gravados com nome
   return m ? `Mat. ${m} (sem cadastro)` : '—';
 }
 function vOperadores(){
@@ -264,7 +265,7 @@ function vOperadores(){
   const semCad = Object.keys(usos).filter(m=>!opMap[m]).sort();
   const lista = Object.entries(opMap).sort((a,b)=>a[1].localeCompare(b[1],'pt'));
   document.getElementById('main').innerHTML = `
-  <h2>Operadores</h2><p class="sub">Pela LGPD, o checklist do celular grava só a <b>matrícula</b>, e o operador só consegue enviar checklist se a matrícula estiver cadastrada aqui. O nome fica só neste cadastro, que apenas quem tem a senha do painel vê.</p>
+  <h2>Operadores</h2><p class="sub">Pela LGPD, o checklist do celular grava só a <b>matrícula</b>, e o operador só consegue escolher no celular as matrículas cadastradas aqui. O nome fica só neste cadastro, que apenas quem tem a senha do painel vê.</p>
   ${semCad.length?`<div style="background:var(--p2);border:1px solid #f0d58a;border-radius:12px;padding:14px;margin-bottom:14px">
     <b>Matrículas sem nome cadastrado (${semCad.length})</b><div style="font-size:13.5px;color:var(--mut);margin:2px 0 10px">Apareceram em checklists. Digite o nome e salve.</div>
     ${semCad.map(m=>`<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><span style="min-width:120px;font-weight:700">Mat. ${GF.esc(m)}</span>

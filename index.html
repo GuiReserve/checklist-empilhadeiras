@@ -124,7 +124,7 @@ function desenhaFotos(id){
   b.style.display = lista.length >= MAX_FOTOS ? 'none' : '';
   b.lastChild.textContent = lista.length ? 'Tirar outra foto' : 'Tirar foto do problema';
 }
-let emp = null, turno = null, setor = GF.SETOR, filiais = [];
+let emp = null, turno = null, setor = GF.SETOR, filiais = [], matriculas = [];
 const FILA = 'gf_fila_checklists';
 
 function turnoSugerido(){ const h=new Date().getHours(); return h>=6&&h<14?'1º Turno':h>=14&&h<22?'2º Turno':'3º Turno'; }
@@ -167,6 +167,9 @@ async function init(){
   emp = lista.find(x => x.codigo === codigo);
   if(!emp){ return picker(lista); }
   const fil = filiais.find(f=>f.codigo===emp.filial); if(fil) setor = fil.setor;
+  const chaveMat = 'gf_matriculas_' + emp.codigo;
+  try { matriculas = await GF.api('rpc/emp_matriculas',{method:'POST',body:{p_empilhadeira:emp.codigo}}); try{ localStorage.setItem(chaveMat, JSON.stringify(matriculas)); }catch(_){} }
+  catch(e){ try{ matriculas = JSON.parse(localStorage.getItem(chaveMat)||'[]'); }catch(_){ matriculas = []; } }
   document.getElementById('eqbox').innerHTML =
     `<h1>${GF.esc(emp.codigo === emp.modelo ? emp.codigo : emp.marca+' '+emp.modelo)}</h1>
      <div class="meta"><span class="tag">${GF.esc(emp.propriedade)}</span><br>${GF.esc(emp.marca)} · ${String(emp.capacidade_t).replace('.',',')} t</div>`;
@@ -192,8 +195,8 @@ function form(){
   app.innerHTML = `
   <div class="pend" id="pend"></div>
   <div class="card">
-    <div class="row" style="margin-top:0">
-      <div><label class="f" for="mat">Matrícula *</label><input id="mat" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Sua matrícula" value="${GF.esc(mat)}"><div id="matmsg" style="font-size:13px;font-weight:600;margin-top:5px;min-height:1em"></div></div>
+    <div class="row" style="margin-top:0;grid-template-columns:1fr">
+      <div><label class="f" for="mat">Matrícula *</label><select id="mat"><option value="">Selecione a matrícula</option>${matriculas.map(m=>`<option value="${GF.esc(m)}"${m===mat?' selected':''}>${GF.esc(m)}</option>`).join('')}</select><div id="matmsg" style="font-size:13px;font-weight:600;margin-top:5px;min-height:1em;color:var(--n)">${matriculas.length?'':'Nenhuma matrícula cadastrada para esta filial. Procure o responsável do setor.'}</div></div>
       <div><label class="f" for="hor">Horímetro</label><input id="hor" inputmode="decimal" placeholder="Ex.: 1250,5"></div>
     </div>
     <label class="f" style="margin-top:14px">Turno *</label>
@@ -233,24 +236,9 @@ function form(){
     prog();
   });
   prog();
-  const mi = document.getElementById('mat');
-  let tm; mi.addEventListener('input', ()=>{ clearTimeout(tm); matOk = null; tm = setTimeout(conferirMat, 500); });
-  if(mi.value.trim()) conferirMat();
+  document.getElementById('mat').addEventListener('change', e=>{ e.target.style.borderColor=''; if(matriculas.length) document.getElementById('matmsg').textContent=''; });
   let fila=[]; try{ fila=JSON.parse(localStorage.getItem(FILA)||'[]'); }catch(e){}
   if(fila.length){ const p=document.getElementById('pend'); p.style.display='block'; p.textContent=`${fila.length} checklist(s) salvos sem internet serão enviados automaticamente.`; }
-}
-
-let matOk = null; // null = não conferida / sem internet
-async function conferirMat(){
-  const el = document.getElementById('mat'), msg = document.getElementById('matmsg'), m = el.value.trim();
-  if(!m){ matOk = null; msg.textContent = ''; el.style.borderColor = ''; return null; }
-  try {
-    matOk = await GF.api('rpc/emp_matricula_ok',{method:'POST',body:{p_empilhadeira:emp.codigo,p_matricula:m}});
-  } catch(e){ matOk = null; msg.textContent = ''; return null; }
-  if(el.value.trim() !== m) return matOk;
-  msg.textContent = matOk ? '✓ Matrícula cadastrada' : '✕ Matrícula não cadastrada. Procure o responsável do setor.';
-  msg.style.color = matOk ? 'var(--s)' : 'var(--n)'; el.style.borderColor = matOk ? 'var(--s)' : 'var(--n)';
-  return matOk;
 }
 
 function prog(){
@@ -261,9 +249,7 @@ function prog(){
 
 document.getElementById('enviar').onclick = async () => {
   const mat = document.getElementById('mat').value.trim();
-  if(!mat){ alertCampo('mat','Informe sua matrícula'); return; }
-  const ok = await conferirMat();
-  if(ok === false){ document.getElementById('mat').scrollIntoView({behavior:'smooth',block:'center'}); return; }
+  if(!mat){ const el=document.getElementById('mat'); el.style.borderColor='var(--n)'; document.getElementById('matmsg').textContent='Selecione sua matrícula'; el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); return; }
   const falt = GF.ITENS.map(i=>i[0]).filter(id=>!resp[id]);
   document.querySelectorAll('.item').forEach(x=>x.classList.remove('miss'));
   if(falt.length){
