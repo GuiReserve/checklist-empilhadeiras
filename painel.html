@@ -94,9 +94,9 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#fafbfc}
 <script>
 const root = document.getElementById('root');
 let token = null, nome = '', emps = [], regs = [], aba = 'geral';
-let filial = 'principal', filialNome = '', setorFil = GF.SETOR;
+let filial = 'principal', filialNome = '', setorFil = GF.SETOR, admin = false, filiaisLista = [];
 try { token = localStorage.getItem('gf_painel_token'); nome = localStorage.getItem('gf_painel_nome') || '';
-  filial = localStorage.getItem('gf_painel_filial') || 'principal'; filialNome = localStorage.getItem('gf_painel_filial_nome') || ''; setorFil = localStorage.getItem('gf_painel_setor') || GF.SETOR; } catch(e){}
+  filial = localStorage.getItem('gf_painel_filial') || 'principal'; admin = localStorage.getItem('gf_painel_admin') === '1'; filialNome = localStorage.getItem('gf_painel_filial_nome') || ''; setorFil = localStorage.getItem('gf_painel_setor') || GF.SETOR; } catch(e){}
 
 const pad = n => String(n).padStart(2,'0');
 const dt = s => { const d=new Date(s); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; };
@@ -108,8 +108,8 @@ const empByCod = c => emps.find(e=>e.codigo===c) || {codigo:c, marca:'', modelo:
 const urlChecklist = c => new URL('./?e=' + encodeURIComponent(c), location.href).href;
 
 function salvarSessao(r){
-  token = r.token; nome = r.nome; filial = r.filial || 'principal'; filialNome = r.filial_nome || ''; setorFil = r.setor || GF.SETOR;
-  try{ localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome);
+  token = r.token; nome = r.nome; filial = r.filial || 'principal'; filialNome = r.filial_nome || ''; setorFil = r.setor || GF.SETOR; admin = !!r.admin;
+  try{ localStorage.setItem('gf_painel_admin', admin?'1':'0'); localStorage.setItem('gf_painel_token', token); localStorage.setItem('gf_painel_nome', nome);
     localStorage.setItem('gf_painel_filial', filial); localStorage.setItem('gf_painel_filial_nome', filialNome); localStorage.setItem('gf_painel_setor', setorFil); }catch(_){}
 }
 const LOGIN_TOPO = `<header><div class="brand"><b>+GF+</b>Empilhadeiras</div></header>`;
@@ -223,16 +223,28 @@ function sair(expirou){
 
 function shell(){
   root.innerHTML = `<header>
-    <div class="brand"><b>+GF+</b>Empilhadeiras${filialNome && filial!=='principal' ? ' · '+GF.esc(filialNome) : ''}</div>
+    <div class="brand"><b>+GF+</b>Empilhadeiras${!admin && filialNome && filial!=='principal' ? ' · '+GF.esc(filialNome) : ''}</div>
+    ${admin ? `<select id="selfil" title="Filial" style="background:#2a2e36;color:#fff;border:1px solid #444a55;border-radius:7px;padding:6px 8px;font-weight:600">${(filiaisLista.length?filiaisLista:[{codigo:filial,nome:filialNome||filial}]).map(f=>`<option value="${GF.esc(f.codigo)}"${f.codigo===filial?' selected':''}>Filial: ${GF.esc(f.nome)}</option>`).join('')}</select>` : ''}
     <nav>${[['geral','Visão geral'],['planilha','Planilha de controle'],['operadores','Operadores'],['qr','QR Codes']].map(([k,t])=>`<button data-a="${k}" class="${aba===k?'on':''}">${t}</button>`).join('')}</nav>
     <div class="user">${GF.esc(nome)} <button id="bs">Trocar senha</button><button id="bx">Sair</button></div>
   </header><main id="main"></main>`;
   root.querySelector('nav').onclick = e => { const b=e.target.closest('button'); if(!b) return; aba=b.dataset.a; shell(); render(); };
   document.getElementById('bx').onclick = () => sair(false);
+  const sf = document.getElementById('selfil');
+  if(sf) sf.onchange = async () => {
+    try {
+      const r = await rpc('emp_trocar_filial',{p_filial:sf.value});
+      filial = r.filial; filialNome = r.filial_nome; setorFil = r.setor; filtroEmp = '';
+      try{ localStorage.setItem('gf_painel_filial', filial); localStorage.setItem('gf_painel_filial_nome', filialNome); localStorage.setItem('gf_painel_setor', setorFil); }catch(_){}
+      iniciar();
+    } catch(e){ aviso('Não foi possível trocar de filial: '+e.message); sf.value = filial; }
+  };
   document.getElementById('bs').onclick = trocarSenha;
 }
 
 async function iniciar(){
+  if(admin && !filiaisLista.length){ try { filiaisLista = await GF.api('emp_filiais?select=*&order=nome'); } catch(_){} }
+  if(admin){ try { const r = await rpc('emp_trocar_filial',{p_filial:filial}); filialNome = r.filial_nome; setorFil = r.setor; } catch(_){ if(!token) return; } }
   shell();
   document.getElementById('main').innerHTML = '<div class="empty">Carregando…</div>';
   try {
